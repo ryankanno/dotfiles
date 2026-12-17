@@ -184,7 +184,7 @@ create_repository() {
         print_success "Actions permissions set"
     else
         # Actions may already be configured correctly, verify
-        if gh api "repos/$owner/$repo_name/actions/permissions" --jq '.enabled' 2>/dev/null | grep -q true; then
+        if grep -q true < <(gh api "repos/$owner/$repo_name/actions/permissions" --jq '.enabled' 2>/dev/null); then
             print_success "Actions permissions verified"
         else
             print_warning "Could not verify Actions permissions:"
@@ -234,7 +234,7 @@ EOF
     ); then
         print_success "Branch ruleset 'main' created"
     else
-        if echo "$ruleset_output" | grep -qi "upgrade to github pro\|enable this feature"; then
+        if grep -qi "upgrade to github pro\|enable this feature" <<<"$ruleset_output"; then
             print_warning "Branch ruleset skipped (requires GitHub Pro for private repos)"
         else
             print_error "Failed to create branch ruleset:"

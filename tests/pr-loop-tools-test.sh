@@ -773,6 +773,15 @@ if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
   FAIL=$((FAIL + 1)); printf 'FAIL: an existing Closes line is left verbatim\n'
 fi
 
+echo "pr-body: an existing Closes line near the top of a large body is not repeated"
+new_sandbox
+{ printf 'Closes #68\n'; printf '%70000s\n' ''; } >"$WS/in"
+"$PRBODY" --type gh --locator 'owner/repo#68' <"$WS/in" >"$WS/out"; RC=$?
+assert_eq "$RC" 0 "exits 0"
+if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1)); printf 'FAIL: a large body with Closes near the top is left verbatim\n'
+fi
+
 echo "pr-body: a longer issue number does not count as the issue"
 new_sandbox
 pr_body --type gh --locator '68' <<<'Closes #680'

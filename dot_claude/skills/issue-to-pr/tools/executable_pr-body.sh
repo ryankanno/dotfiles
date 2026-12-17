@@ -41,7 +41,7 @@ n=$((10#${BASH_REMATCH[2]}))
 # survives the command substitution's newline stripping.
 body="$(cat; printf x)"
 body="${body%x}"
-if printf '%s' "$body" | grep -Eq "(^|[^[:alnum:]_])Closes[[:space:]]+#${n}([^0-9]|\$)"; then
+if grep -Eqi "(^|[^[:alnum:]_])Closes[[:space:]]+#${n}([^0-9]|\$)" <<<"$body"; then
   printf '%s' "$body"
   exit 0
 fi
