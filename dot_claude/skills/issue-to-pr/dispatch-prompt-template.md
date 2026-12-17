@@ -101,20 +101,25 @@ entirely otherwise:>
   merges a ready PR before its review rounds finish. The orchestrator
   marks it ready when the loop ends clean or converged.
 
-  Write the draft body to a file outside the worktree first (`mktemp`):
-  an inline `--body` breaks on the quotes and backticks a multi-line
-  body holds, and a body file inside the worktree can be committed.
-  Then pass the draft through the body tool, which adds `Closes #<n>`
-  for a gh source and leaves markdown and HTML bodies unchanged:
+  Write the draft body and the tool's output to two separate files
+  outside the worktree (`mktemp` for each): an inline `--body` breaks on
+  the quotes and backticks a multi-line body holds, and a body file
+  inside the worktree can be committed. Then pass the draft through the
+  body tool, which adds `Closes #<issue>` for a gh source and leaves
+  markdown and HTML bodies unchanged:
 
   ```
   $HOME/.claude/skills/issue-to-pr/tools/pr-body.sh --type <source-type> --locator <source locator> <"<draft file>" >"<body file>"
   ```
 
-  After `gh pr create`, a gh source's PR must list `<n>` in
-  `gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'`.
-  When it does not, write the body again through the tool and run
-  `gh pr edit <n> --body-file <body file>`.
+  After `gh pr create`, a gh source's PR must list its source issue
+  number (`<issue>`) in
+  `gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'`,
+  where `<n>` is the PR number. When it does not, run the tool over the
+  PR's current body (`gh pr view <n> --json body -q .body`), write its
+  output to the body file, run `gh pr edit <n> --body-file <body file>`,
+  and read `closingIssuesReferences` once more. When that read exits
+  non-zero, do not treat it as a missing line: report the failed read.
 - Never force-push.
 - If an open PR already exists on this branch, do not create another:
   verify it with `gh pr view` and continue the work on it.
@@ -197,6 +202,9 @@ a `round.json` yet, run round 1 at that head instead, by step 1. When the newest
 round still has blocking findings, run step 2 first, while refine
 rounds remain. When no refine rounds remain, stop with `cap spent`.
 Otherwise stop as step 4 says.
+A closing-reference instruction can also arrive when the PR does not
+close its gh issue. Add the missing line through the tool, re-read
+`closingIssuesReferences`, then stop with the same state.
 <only when intake set the reviewer's effort, timeout, tool cap, token
 budget, concurrency or exclude; omit this line otherwise, and keep only
 the flags intake set:>

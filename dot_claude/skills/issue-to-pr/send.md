@@ -25,6 +25,17 @@ directions and no retry policy. `workmux send` prints nothing when it
 succeeds. Verify the delivery with `workmux capture <handle>`, and
 send again only when the capture does not show the instruction.
 
+## A closing-reference instruction
+
+The PR is `OPEN` and does not close its gh issue (issue-to-pr §6 item
+7). Send the issue number and the fix:
+
+```bash
+workmux send <handle> "PR <n> does not close issue <issue>: add `Closes #<issue>` to the PR body through tools/pr-body.sh and gh pr edit <n> --body-file <body file>, then re-read closingIssuesReferences and stop again."
+```
+
+Verify the delivery as for a refine instruction.
+
 ## A convergence instruction after a conflict stop
 
 The pane stopped on `blocked: PR <n> conflicts with <base>`.

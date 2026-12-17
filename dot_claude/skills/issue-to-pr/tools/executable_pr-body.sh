@@ -33,7 +33,8 @@ if [[ "$type" != gh ]]; then
   cat
   exit 0
 fi
-if [[ ! "$locator" =~ (^|[#/])([0-9]+)$ ]]; then usage; fi
+if [[ "$locator" == */ ]]; then locator="${locator%/}"; fi
+if [[ ! "$locator" =~ (^|[#/])([0-9]+)(#.*)?$ ]]; then usage; fi
 n=$((10#${BASH_REMATCH[2]}))
 (( n >= 1 )) || usage
 

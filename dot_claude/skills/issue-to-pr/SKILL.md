@@ -209,12 +209,19 @@ directory is `$HOME/.cache/pr-loop/<owner/repo>/pr-<n>/round-<N>/`.
    read. Run no reviewer and no critic. A problem it finds is handled
    like a disposition that does not hold. Do it before items 3 and 5
    read the round comments.
-7. **The PR closes its gh issue.** For a gh-issue source,
-   `gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'`
-   prints the source issue number. When it does not, the PR does not
-   close its issue: send the pane the missing `Closes #<n>` line, which
-   it adds through `tools/pr-body.sh` and `gh pr edit <n> --body-file
-   <body file>`.
+7. **The PR closes its gh issue.** For a gh-issue source only, read
+   `gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'`,
+   where `<n>` is the PR number and `<issue>` is the source issue
+   number. A non-zero read is a failed check, not a missing line: send
+   the pane the failed read, as items 1 to 4 do. A zero exit that
+   prints no number means the PR does not close issue `<issue>`: send
+   the pane the missing `Closes #<issue>` line, which it adds through
+   `tools/pr-body.sh` over the PR's current body
+   (`gh pr view <n> --json body -q .body`), then
+   `gh pr edit <n> --body-file <body file>`, and reads
+   `closingIssuesReferences` once more. Read
+   [`send.md`](send.md)'s closing-reference instruction before you send
+   it.
 
 Then decide:
 

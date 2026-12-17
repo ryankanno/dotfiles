@@ -751,7 +751,7 @@ assert_eq "$OUT" $'Body text.\nCloses #68\n' "appends the closing line after a n
 
 echo "pr-body: every gh locator form names the issue"
 new_sandbox
-for loc in '68' '#68' 'owner/repo#68' 'https://github.com/owner/repo/issues/68'; do
+for loc in '68' '#68' 'owner/repo#68' 'https://github.com/owner/repo/issues/68' 'https://github.com/owner/repo/issues/68/' 'https://github.com/owner/repo/issues/68#issuecomment-1'; do
   pr_body --type gh --locator "$loc" <<<x
   assert_eq "$RC" 0 "$loc exits 0"
   assert_eq "$OUT" $'x\nCloses #68\n' "$loc appends Closes #68"
@@ -782,6 +782,15 @@ if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
   FAIL=$((FAIL + 1)); printf 'FAIL: a large body with Closes near the top is left verbatim\n'
 fi
 
+echo "pr-body: a lowercase closes line is not repeated"
+new_sandbox
+printf 'Body.\ncloses #68\n' >"$WS/in"
+"$PRBODY" --type gh --locator 'owner/repo#68' <"$WS/in" >"$WS/out"; RC=$?
+assert_eq "$RC" 0 "exits 0"
+if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1)); printf 'FAIL: a lowercase closes line is left verbatim\n'
+fi
+
 echo "pr-body: a longer issue number does not count as the issue"
 new_sandbox
 pr_body --type gh --locator '68' <<<'Closes #680'
@@ -804,6 +813,17 @@ new_sandbox
 pr_body --type gh --locator 'owner/repo' <<<x
 assert_eq "$RC" 2 "exits 2"
 assert_contains "$ERR" 'usage:' "prints usage"
+
+echo "pr-body: a zero issue, an unknown type, and a missing value are usage errors"
+new_sandbox
+pr_body --type gh --locator '#0' <<<x
+assert_eq "$RC" 2 "a zero issue exits 2"
+pr_body --type jira --locator 'todo.md:4' <<<x
+assert_eq "$RC" 2 "an unknown type exits 2"
+pr_body --type <<<x
+assert_eq "$RC" 2 "a missing --type value exits 2"
+pr_body --type gh --locator <<<x
+assert_eq "$RC" 2 "a missing --locator value exits 2"
 
 PRR="$TOOLS/executable_pr-round.sh"
 
@@ -4237,14 +4257,27 @@ assert_contains "$S" 'A `converged` end is rare.' "issue-to-pr says converged is
 echo "skills: the loop writes a gh PR body through pr-body.sh and ratification checks closingIssuesReferences"
 S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## How to work')"
 assert_contains "$S" 'tools/pr-body.sh --type <source-type> --locator <source locator>' "the dispatch writes the body through pr-body.sh"
+assert_contains "$S" 'two separate files outside the worktree' "the dispatch keeps the draft and body files outside the worktree"
 assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "the dispatch verifies the closing reference"
+assert_contains "$S" 'gh pr view <n> --json body -q .body' "the retry reads the PR's current body"
+assert_contains "$S" 'read `closingIssuesReferences` once more' "the retry re-reads the closing reference"
 assert_contains "$S" 'gh pr edit <n> --body-file <body file>' "a missing closing reference is added through pr-body.sh"
+S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## Review rounds')"
+assert_contains "$S" 'A closing-reference instruction can also arrive' "the pane knows a closing-reference instruction can arrive"
 S="$(skill_section issue-to-pr/SKILL.md '## 6. Ratification')"
-assert_contains "$S" '7. **The PR closes its gh issue.**' "ratification has a closing-reference item"
+assert_contains "$S" '7. **The PR closes its gh issue.** For a gh-issue source only' "ratification has a gh-only closing-reference item"
 assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "ratification checks closingIssuesReferences"
+assert_contains "$S" 'A non-zero read is a failed check' "a failed read is not a missing closing reference"
+assert_contains "$S" 'Closes #<issue>' "the closing line names the issue, not the PR"
+assert_contains "$S" 'gh pr view <n> --json body -q .body' "the retry reads the PR's current body"
 assert_contains "$S" 'All seven hold and the newest round' "the clean decision counts the closing-reference item"
 assert_contains "$S" 'a missing closing reference' "a failed closing reference is sent to the pane"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/send.md")"
+assert_contains "$S" '## A closing-reference instruction' "send.md documents the closing-reference instruction"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/flow.md")"
+assert_contains "$S" 'the PR closes its gh issue' "flow.md's ratification node names the closing reference"
 S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/final-report-template.md")"
 assert_contains "$S" '| 7. The PR closes its gh issue |' "the final report records the closing reference"
+assert_contains "$S" 'n/a (markdown or HTML source)' "the final report says what to write for a non-gh source"
 
 report
