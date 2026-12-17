@@ -6,7 +6,7 @@
 # Interface in:  --type gh|md|html --locator <source locator>, the draft
 #                body on stdin. For gh, the issue number is the digits at
 #                the end of the locator (68, #68, owner/repo#68 or an
-#                issue URL).
+#                issue URL); a trailing slash or #fragment is ignored.
 # Interface out: the body on stdout. A gh body ends with the line
 #                "Closes #<n>", added when absent; md and html bodies are
 #                copied unchanged.

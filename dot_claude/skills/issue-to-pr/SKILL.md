@@ -79,7 +79,7 @@ pane waits on the human: `workmux status` shows it waiting, and that is
 not pane death. Do not redispatch, nudge, or answer for the human; wait
 until the pane moves on to code or files the PR.
 
-`Closes #<n>` goes in the PR body for gh sources and closes on merge.
+`Closes #<issue>` goes in the PR body for gh sources and closes on merge.
 For markdown and HTML sources, the PR is the record.
 
 ## 2. Idempotency before creation
@@ -212,14 +212,16 @@ directory is `$HOME/.cache/pr-loop/<owner/repo>/pr-<n>/round-<N>/`.
 7. **The PR closes its gh issue.** For a gh-issue source only, read
    `gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'`,
    where `<n>` is the PR number and `<issue>` is the source issue
-   number. A non-zero read is a failed check, not a missing line: send
-   the pane the failed read, as items 1 to 4 do. A zero exit that
-   prints no number means the PR does not close issue `<issue>`: send
-   the pane the missing `Closes #<issue>` line, which it adds through
-   `tools/pr-body.sh` over the PR's current body
-   (`gh pr view <n> --json body -q .body`), then
+   number. The output must print `<issue>`. A non-zero read is a failed
+   check, not a missing line: re-read it once; a second failure ends the
+   loop `blocked` with the read's error. A zero exit that does not print
+   `<issue>` means the PR does not close issue `<issue>`: send the pane
+   the missing `Closes #<issue>` line, which it adds through
+   `$HOME/.claude/skills/issue-to-pr/tools/pr-body.sh` over the PR's
+   current body (`gh pr view <n> --json body -q .body`), then
    `gh pr edit <n> --body-file <body file>`, and reads
-   `closingIssuesReferences` once more. Read
+   `closingIssuesReferences` once more. For a markdown or HTML source,
+   item 7 is n/a and counts as holding. Read
    [`send.md`](send.md)'s closing-reference instruction before you send
    it.
 
@@ -245,9 +247,10 @@ Then decide:
 - A disposition does not hold and the cap is spent, or the pane
   stopped on `cap spent`: the loop ends `capped-unrecovered`, with the
   remaining findings quoted in the report.
-- Items 1 to 4 or 7 fail: send the pane what failed (a stale head, a
-  missing full-PR round, a missing comment, or a missing closing
-  reference). A second failure on the same item ends the loop `blocked`.
+- Items 1 to 4 fail, or item 7 finds a missing closing reference: send
+  the pane what failed (a stale head, a missing full-PR round, a missing
+  comment, or a missing closing reference). A second failure on the same
+  item ends the loop `blocked`.
 
 ## 7. The final report
 

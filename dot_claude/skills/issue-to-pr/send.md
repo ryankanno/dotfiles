@@ -28,10 +28,16 @@ send again only when the capture does not show the instruction.
 ## A closing-reference instruction
 
 The PR is `OPEN` and does not close its gh issue (issue-to-pr §6 item
-7). Send the issue number and the fix:
+7). Before you send, check that the PR is `OPEN`
+(`gh pr view <n> --json state -q .state`). When it is not, send
+nothing, and the loop ends `blocked` with the reason "PR <n> is
+<state>".
+
+The body file is a second `mktemp` outside the worktree, as the
+dispatch prompt says. Send the issue number and the fix:
 
 ```bash
-workmux send <handle> "PR <n> does not close issue <issue>: add `Closes #<issue>` to the PR body through tools/pr-body.sh and gh pr edit <n> --body-file <body file>, then re-read closingIssuesReferences and stop again."
+workmux send <handle> 'PR <n> does not close issue <issue>: add `Closes #<issue>` to the PR body with $HOME/.claude/skills/issue-to-pr/tools/pr-body.sh, write the output to a body file outside the worktree, run gh pr edit <n> --body-file <body file>, re-read closingIssuesReferences, then stop again.'
 ```
 
 Verify the delivery as for a refine instruction.

@@ -118,8 +118,9 @@ entirely otherwise:>
   where `<n>` is the PR number. When it does not, run the tool over the
   PR's current body (`gh pr view <n> --json body -q .body`), write its
   output to the body file, run `gh pr edit <n> --body-file <body file>`,
-  and read `closingIssuesReferences` once more. When that read exits
-  non-zero, do not treat it as a missing line: report the failed read.
+  and read `closingIssuesReferences` once more. A non-zero exit on
+  either read is a failed check, not a missing line: report the failed
+  read.
 - Never force-push.
 - If an open PR already exists on this branch, do not create another:
   verify it with `gh pr view` and continue the work on it.
@@ -203,8 +204,11 @@ round still has blocking findings, run step 2 first, while refine
 rounds remain. When no refine rounds remain, stop with `cap spent`.
 Otherwise stop as step 4 says.
 A closing-reference instruction can also arrive when the PR does not
-close its gh issue. Add the missing line through the tool, re-read
-`closingIssuesReferences`, then stop with the same state.
+close its gh issue. Run the retry in "How to work": read the PR's
+current body (`gh pr view <n> --json body -q .body`), run the tool over
+it, `gh pr edit <n> --body-file <body file>`, and re-read
+`closingIssuesReferences`. When the re-read still omits `<issue>` or
+exits non-zero, report the failed read and stop with the same state.
 <only when intake set the reviewer's effort, timeout, tool cap, token
 budget, concurrency or exclude; omit this line otherwise, and keep only
 the flags intake set:>
