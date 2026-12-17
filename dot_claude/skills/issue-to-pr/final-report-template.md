@@ -21,6 +21,7 @@
 | 4. The gate is green on the PR's code | <holds, or what failed> |
 | 5. Every Rejected and Accepted disposition holds | <holds, or what failed> |
 | 6. The orchestrator's own read of the diff | <holds, or each problem it found> |
+| 7. The PR closes its gh issue | <holds, or what failed> |
 
 Overruled dispositions: <each finding and the reason, or "None.">
 

@@ -101,11 +101,20 @@ entirely otherwise:>
   merges a ready PR before its review rounds finish. The orchestrator
   marks it ready when the loop ends clean or converged.
 
-  Write the body to a file outside the worktree first (`mktemp`): an
-  inline `--body` breaks on the quotes and backticks a multi-line body
-  holds, and a body file inside the worktree can be committed. The PR
-  body carries `Closes #<n>` <only for gh issue sources; omit this
-  line entirely for markdown or HTML sources>.
+  Write the draft body to a file outside the worktree first (`mktemp`):
+  an inline `--body` breaks on the quotes and backticks a multi-line
+  body holds, and a body file inside the worktree can be committed.
+  Then pass the draft through the body tool, which adds `Closes #<n>`
+  for a gh source and leaves markdown and HTML bodies unchanged:
+
+  ```
+  $HOME/.claude/skills/issue-to-pr/tools/pr-body.sh --type <source-type> --locator <source locator> <"<draft file>" >"<body file>"
+  ```
+
+  After `gh pr create`, a gh source's PR must list `<n>` in
+  `gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'`.
+  When it does not, write the body again through the tool and run
+  `gh pr edit <n> --body-file <body file>`.
 - Never force-push.
 - If an open PR already exists on this branch, do not create another:
   verify it with `gh pr view` and continue the work on it.

@@ -209,16 +209,22 @@ directory is `$HOME/.cache/pr-loop/<owner/repo>/pr-<n>/round-<N>/`.
    read. Run no reviewer and no critic. A problem it finds is handled
    like a disposition that does not hold. Do it before items 3 and 5
    read the round comments.
+7. **The PR closes its gh issue.** For a gh-issue source,
+   `gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'`
+   prints the source issue number. When it does not, the PR does not
+   close its issue: send the pane the missing `Closes #<n>` line, which
+   it adds through `tools/pr-body.sh` and `gh pr edit <n> --body-file
+   <body file>`.
 
 Then decide:
 
 - The pane stopped on `blocked: PR <n> conflicts with <base>`: decide
   this before the rulings below. Follow [`send.md`](send.md)'s
   convergence instruction.
-- All six hold and the newest round (a clean round 1 or the
+- All seven hold and the newest round (a clean round 1 or the
   convergence round) is `No issues found.`: the
   loop ends `clean`.
-- All six hold and the convergence round is `converged (all blocking
+- All seven hold and the convergence round is `converged (all blocking
   findings low and dispositioned).`: the loop ends `converged`, with the
   accepted judgment calls listed in the final report.
 - The loop ends `clean` or `converged`, and
@@ -232,9 +238,9 @@ Then decide:
 - A disposition does not hold and the cap is spent, or the pane
   stopped on `cap spent`: the loop ends `capped-unrecovered`, with the
   remaining findings quoted in the report.
-- Items 1 to 4 fail: send the pane what failed (a stale head, a missing
-  full-PR round, a missing comment). A second failure on the same item
-  ends the loop `blocked`.
+- Items 1 to 4 or 7 fail: send the pane what failed (a stale head, a
+  missing full-PR round, a missing comment, or a missing closing
+  reference). A second failure on the same item ends the loop `blocked`.
 
 ## 7. The final report
 

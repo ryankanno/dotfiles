@@ -736,6 +736,66 @@ o1="$(env LC_ALL= LANG=en_US.UTF-8 "$BRANCH" --type gh --locator x --title 'Caf�
 o2="$(env LC_ALL= LANG=C "$BRANCH" --type gh --locator x --title 'Café Crème' <<<t)"
 assert_eq "$o1" "$o2" "same slug under any locale"
 
+PRBODY="$TOOLS/executable_pr-body.sh"
+pr_body() { # stdin body, args -> OUT, ERR, RC
+  "$PRBODY" "$@" >"$WS/pr-body.out" 2>"$WS/pr-body.err"; RC=$?
+  OUT="$(cat "$WS/pr-body.out"; printf x)"; OUT="${OUT%x}"
+  ERR="$(cat "$WS/pr-body.err")"
+}
+
+echo "pr-body: a gh source body ends with Closes #<n>"
+new_sandbox
+pr_body --type gh --locator 'owner/repo#68' <<<'Body text.'
+assert_eq "$RC" 0 "exits 0"
+assert_eq "$OUT" $'Body text.\nCloses #68\n' "appends the closing line after a newline"
+
+echo "pr-body: every gh locator form names the issue"
+new_sandbox
+for loc in '68' '#68' 'owner/repo#68' 'https://github.com/owner/repo/issues/68'; do
+  pr_body --type gh --locator "$loc" <<<x
+  assert_eq "$RC" 0 "$loc exits 0"
+  assert_eq "$OUT" $'x\nCloses #68\n' "$loc appends Closes #68"
+done
+
+echo "pr-body: a body without a trailing newline still gets its own line"
+new_sandbox
+printf 'Body' >"$WS/in"
+pr_body --type gh --locator '68' <"$WS/in"
+assert_eq "$RC" 0 "exits 0"
+assert_eq "$OUT" $'Body\nCloses #68\n' "separates the closing line from the body"
+
+echo "pr-body: an existing Closes line is not repeated"
+new_sandbox
+printf 'Body.\nCloses #68\n\n' >"$WS/in"
+"$PRBODY" --type gh --locator 'owner/repo#68' <"$WS/in" >"$WS/out"; RC=$?
+assert_eq "$RC" 0 "exits 0"
+if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1)); printf 'FAIL: an existing Closes line is left verbatim\n'
+fi
+
+echo "pr-body: a longer issue number does not count as the issue"
+new_sandbox
+pr_body --type gh --locator '68' <<<'Closes #680'
+assert_eq "$RC" 0 "exits 0"
+assert_eq "$OUT" $'Closes #680\nCloses #68\n' "still appends Closes #68"
+
+echo "pr-body: markdown and html bodies stay unchanged"
+new_sandbox
+for type in md html; do
+  printf 'Body.\n\n' >"$WS/in"
+  "$PRBODY" --type "$type" --locator 'todo.md:4' <"$WS/in" >"$WS/out"; RC=$?
+  assert_eq "$RC" 0 "$type exits 0"
+  if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+    FAIL=$((FAIL + 1)); printf 'FAIL: %s body is left verbatim\n' "$type"
+  fi
+done
+
+echo "pr-body: a gh locator without an issue number is a usage error"
+new_sandbox
+pr_body --type gh --locator 'owner/repo' <<<x
+assert_eq "$RC" 2 "exits 2"
+assert_contains "$ERR" 'usage:' "prints usage"
+
 PRR="$TOOLS/executable_pr-round.sh"
 
 make_pr_round_env() {
@@ -4041,8 +4101,8 @@ assert_contains "$S" '6. **The orchestrator'"'"'s own read.** Read `git diff ori
 assert_contains "$S" 'Run no reviewer and no critic. A problem it finds is handled like a disposition that does not hold.' "a problem the read finds is handled like a failed disposition"
 assert_contains "$S" 'Do it before items 3 and 5 read the round comments.' "the orchestrator's pass comes before it reads the other sources"
 assert_contains "$S" 'so this audit and the read in item 6 are the loop'"'"'s independent checks.' "step 6 names both independent checks"
-assert_contains "$S" '- All six hold and the newest round' "the clean decision counts six items"
-assert_not_contains "$S" 'All five hold' "no decision counts five items"
+assert_contains "$S" '- All seven hold and the newest round' "the clean decision counts seven items"
+assert_not_contains "$S" 'All six hold' "no decision counts six items"
 assert_contains "$S" 'Check each `known` reason against the issue or the commit it names.' "item 5 checks a known reason"
 assert_contains "$S" 'A rejection of a runtime or framework semantics claim without a probe does not hold.' "item 5 needs a probe for a semantics rejection"
 S="$(skill_section issue-to-pr/SKILL.md '## 5. The implementer')"
@@ -4163,5 +4223,19 @@ assert_contains "$S" 'a convergence round is `converged` only on a low finding w
 S="$(skill_section issue-to-pr/SKILL.md '## 5. The implementer')"
 assert_contains "$S" 'A convergence round on the same head blocks only on high findings and on findings without a line (pr-review §5).' "issue-to-pr says what a convergence round blocks on"
 assert_contains "$S" 'A `converged` end is rare.' "issue-to-pr says converged is rare"
+
+# The loop's PR body closes its gh issue through pr-body.sh, and ratification checks it (issue #68).
+echo "skills: the loop writes a gh PR body through pr-body.sh and ratification checks closingIssuesReferences"
+S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## How to work')"
+assert_contains "$S" 'tools/pr-body.sh --type <source-type> --locator <source locator>' "the dispatch writes the body through pr-body.sh"
+assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "the dispatch verifies the closing reference"
+assert_contains "$S" 'gh pr edit <n> --body-file <body file>' "a missing closing reference is added through pr-body.sh"
+S="$(skill_section issue-to-pr/SKILL.md '## 6. Ratification')"
+assert_contains "$S" '7. **The PR closes its gh issue.**' "ratification has a closing-reference item"
+assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "ratification checks closingIssuesReferences"
+assert_contains "$S" 'All seven hold and the newest round' "the clean decision counts the closing-reference item"
+assert_contains "$S" 'a missing closing reference' "a failed closing reference is sent to the pane"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/final-report-template.md")"
+assert_contains "$S" '| 7. The PR closes its gh issue |' "the final report records the closing reference"
 
 report
