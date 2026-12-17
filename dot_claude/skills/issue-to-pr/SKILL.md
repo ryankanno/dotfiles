@@ -128,11 +128,18 @@ gh repo view --json viewerPermission -q .viewerPermission
 Then:
 
 ```bash
-workmux add <branch-name> -b -l <layout> -P <prompt-file>
+workmux add <branch-name> -b -l <layout>
 ```
 
 Never `-a`: it is silently ignored, and `-l` refuses to combine with it.
-The pane command comes from the layout; the prompt is the task.
+Start the pane without `-P`: it makes workmux pass `--prompt` to the agent
+command, and an opencode pane started with `--prompt` comes up on Build
+with the wrong provider (issue #69).
+
+`<handle>` is the window name that `workmux status` prints for this
+worktree. Read it there after `workmux add`. Never derive it from the
+branch name: workmux changes characters, and a branch name gives "can't
+find window".
 
 Verify the pane binary with tmux, never a capture and never the agent's
 word:
@@ -141,13 +148,22 @@ word:
 tmux list-panes -t <session>:<handle> -F '#{pane_current_command}'
 ```
 
-`<handle>` is the window name that `workmux status` prints for this
-worktree. Read it there after `workmux add`. Never derive it from the
-branch name: workmux changes characters, and a branch name gives "can't
-find window".
+The pane must name the chosen harness's binary. For an opencode layout,
+wait until its status line holds the layout's agent and the provider the
+layout pins:
 
-The pane must name the chosen harness's binary. Monitor with
-`workmux status` and `workmux capture <handle>`.
+```bash
+$HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <session>:<handle> --layout <layout>
+```
+
+It prints the settled status line and exits 0, or exits 1 on a timeout.
+Then send the written dispatch prompt. Only the path crosses the terminal:
+
+```bash
+workmux send <handle> "Read <prompt-file> and follow it."
+```
+
+Monitor with `workmux status` and `workmux capture <handle>`.
 
 ## 4. The PR, verified and bound to this loop
 

@@ -4341,6 +4341,127 @@ assert_contains "$S" 'a convergence round is `converged` only on a low finding w
 S="$(skill_section issue-to-pr/SKILL.md '## 5. The implementer')"
 assert_contains "$S" 'A convergence round on the same head blocks only on high findings and on findings without a line (pr-review §5).' "issue-to-pr says what a convergence round blocks on"
 assert_contains "$S" 'A `converged` end is rare.' "issue-to-pr says converged is rare"
+make_tmux_stub() {
+  stub="$WS/stub"
+  mkdir -p "$stub"
+  cat >"$stub/tmux" <<'STUB'
+#!/usr/bin/env bash
+[[ -n "${STUB_LOG:-}" ]] && printf '%s\n' "$*" >>"$STUB_LOG"
+printf 'call\n' >>"$STUB_COUNT"
+if [[ "$1" == "list-windows" ]]; then
+  printf '%s\n' "${STUB_WINDOWS:-}"
+  exit 0
+fi
+line="$(head -n 1 "$STUB_QUEUE")"
+tail -n +2 "$STUB_QUEUE" >"$STUB_QUEUE.next" 2>/dev/null && mv "$STUB_QUEUE.next" "$STUB_QUEUE"
+printf '%s\n' "$line"
+STUB
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$stub/sleep"
+  chmod +x "$stub/tmux" "$stub/sleep"
+}
+echo "pane-ready: waits for the settled agent and provider line"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue"
+printf '%s\n' 'Build · DeepSeek V4.1 Flash 1214 Free OpenCode' 'Sp · DeepSeek 4.1 Flash LunaRoute · high' 'Sp · DeepSeek 4.1 Flash LunaRoute · high' >"$STUB_QUEUE"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --agent Sp --provider LunaRoute >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "exits 0 once the line settles"
+assert_contains "$(cat "$WS/out.txt")" 'Sp · DeepSeek 4.1 Flash LunaRoute · high' "prints the settled line"
+assert_eq "$(wc -l <"$STUB_COUNT" | tr -d ' ')" 3 "reads until two matches: Build alone is not settled"
+
+echo "pane-ready: a matching agent on the wrong provider is not ready"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue"
+printf '%s\n' 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode' 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode' >"$STUB_QUEUE"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --agent Sp --provider LunaRoute --timeout 2 >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 1 "exits 1"
+assert_contains "$(cat "$WS/err.txt")" 'did not settle on agent Sp with provider LunaRoute within 2s' "names the agent, provider and timeout"
+assert_eq "$(cat "$WS/out.txt")" "" "prints no settled line"
+
+echo "pane-ready: a capture that drops back to Build resets the hold"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue"
+printf '%s\n' 'Sp · DeepSeek 4.1 Flash LunaRoute · high' 'Build · DeepSeek V4.1 Flash 1214 Free OpenCode' 'Sp · DeepSeek 4.1 Flash LunaRoute · high' 'Sp · DeepSeek 4.1 Flash LunaRoute · high' >"$STUB_QUEUE"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --agent Sp --provider LunaRoute >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "exits 0"
+assert_eq "$(wc -l <"$STUB_COUNT" | tr -d ' ')" 4 "one Build capture clears the held match"
+
+echo "pane-ready: without --provider the agent line alone settles"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue"
+printf '%s\n' 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode' 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode' >"$STUB_QUEUE"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --agent Sp >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "exits 0 on the agent line alone"
+
+echo "pane-ready: a missing agent is a usage error"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 2 "exits 2"
+assert_contains "$(cat "$WS/err.txt")" 'usage:' "prints its usage"
+assert_eq "$(cat "$STUB_COUNT" 2>/dev/null)" "" "reads no pane"
+
+echo "pane-ready: --layout names the agent and the provider the layout pins"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue"
+printf '%s\n' 'Sp · DeepSeek 4.1 Flash LunaRoute · high' 'Sp · DeepSeek 4.1 Flash LunaRoute · high' >"$STUB_QUEUE"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --layout opencode-sp-ds41f >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "exits 0 on the layout's agent and provider"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue"
+printf '%s\n' 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode' 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode' >"$STUB_QUEUE"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --layout opencode-sp-ds41f --timeout 2 >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 1 "a ds41f layout rejects the free provider"
+assert_contains "$(cat "$WS/err.txt")" 'provider LunaRoute' "names the provider the layout pins"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue"
+printf '%s\n' 'Mp · DeepSeek V4.1 Flash 1214 Free OpenCode' 'Mp · DeepSeek V4.1 Flash 1214 Free OpenCode' >"$STUB_QUEUE"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --layout opencode-mp >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "an mp layout reads Mp"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --layout claude-sp >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 2 "a non-opencode layout is a usage error"
+assert_eq "$(cat "$STUB_COUNT" 2>/dev/null)" "" "reads no pane"
+
+echo "pane-ready: a bare window name finds its session"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue" STUB_LOG="$WS/args.txt"
+export STUB_WINDOWS="other:main
+sess1:triage-issue-5"
+printf '%s\n' 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode' 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode' >"$STUB_QUEUE"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target triage-issue-5 --agent Sp >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "exits 0"
+assert_contains "$(cat "$WS/args.txt")" 'capture-pane -p -t sess1:triage-issue-5' "reads the window through its session"
+new_sandbox
+make_tmux_stub
+export STUB_COUNT="$WS/calls" STUB_QUEUE="$WS/queue" STUB_LOG="$WS/args.txt" STUB_WINDOWS="other:main"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target missing-window --agent Sp --timeout 1 >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 1 "a name no window holds exits 1"
+assert_contains "$(cat "$WS/err.txt")" 'no tmux window named missing-window' "names the missing window"
+unset STUB_LOG STUB_WINDOWS
+
+echo "skills: dispatch starts the pane without a prompt, waits, then sends the task"
+S="$(skill_section issue-to-pr/SKILL.md '## 3. Dispatch')"
+assert_contains "$S" 'workmux add <branch-name> -b -l <layout>' "starts the pane without a prompt"
+assert_not_contains "$S" '-P <prompt-file>' "no prompt flag at start"
+assert_contains "$S" 'pane-ready.sh --target <session>:<handle> --layout <layout>' "waits for the settled status line"
+assert_contains "$S" 'workmux send <handle> "Read <prompt-file> and follow it."' "sends only the prompt file's path"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/flow.md")"
+assert_contains "$S" 'workmux add branch-name -b -l layout<br/>' "the map starts the pane without a prompt"
+assert_contains "$S" 'workmux send handle' "the map sends the task after the wait"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/resume.md")"
+assert_contains "$S" 'pane-ready.sh --target <session>:<handle> --layout <layout>' "a reopened pane waits the same way"
+assert_contains "$S" 'workmux send <handle> "Read <prompt-file> and follow it."' "a reopened pane gets the prompt by send"
 
 # The loop's PR body closes its gh issue through pr-body.sh, and ratification checks it (issue #68).
 echo "skills: the loop writes a gh PR body through pr-body.sh and ratification checks closingIssuesReferences"

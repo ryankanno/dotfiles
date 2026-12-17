@@ -4,10 +4,17 @@ issue-to-pr §2 and its pane-death policy link here when an open PR
 already exists on the loop's branch.
 
 If no pane runs on the worktree,
-reopen it with `workmux open <handle>` and the dispatch prompt from
+reopen it without a prompt, wait for it to settle, then send the written
+dispatch prompt from
 [`dispatch-prompt-template.md`](dispatch-prompt-template.md), with its
-"Resuming" section filled in: never a re-entry text of your own. Fill
-its refine-round count and its convergence flag from what this prints:
+"Resuming" section filled in: never a re-entry text of your own.
+
+```bash
+workmux open <handle>
+$HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <session>:<handle> --layout <layout>
+workmux send <handle> "Read <prompt-file> and follow it."
+```
+Fill its refine-round count and its convergence flag from what this prints:
 
 ```bash
 $HOME/.claude/skills/issue-to-pr/tools/resume-state.sh <owner/repo> <n>
