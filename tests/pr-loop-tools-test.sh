@@ -791,6 +791,17 @@ if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
   FAIL=$((FAIL + 1)); printf 'FAIL: a lowercase closes line is left verbatim\n'
 fi
 
+echo "pr-body: a code-span or fenced Closes line does not count as the closing line"
+new_sandbox
+printf 'Use `Closes #68` in code.\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "inline code exits 0"
+assert_eq "$OUT" $'Use `Closes #68` in code.\nCloses #68\n' "inline code does not suppress the closing line"
+printf 'Body.\n\n```\nCloses #68\n```\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "a fenced body exits 0"
+assert_eq "$OUT" $'Body.\n\n```\nCloses #68\n```\nCloses #68\n' "a fenced closing line does not suppress the real one"
+
 echo "pr-body: a longer issue number does not count as the issue"
 new_sandbox
 pr_body --type gh --locator '68' <<<'Closes #680'
@@ -4257,6 +4268,7 @@ assert_contains "$S" 'A `converged` end is rare.' "issue-to-pr says converged is
 echo "skills: the loop writes a gh PR body through pr-body.sh and ratification checks closingIssuesReferences"
 S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## How to work')"
 assert_contains "$S" 'tools/pr-body.sh --type <source-type> --locator <source locator>' "the dispatch writes the body through pr-body.sh"
+assert_contains "$S" 'Write the body file first' "the dispatch creates the body before the PR"
 assert_contains "$S" 'two separate files outside the worktree' "the dispatch keeps the draft and body files outside the worktree"
 assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "the dispatch verifies the closing reference"
 assert_contains "$S" 'gh pr view <n> --json body -q .body' "the retry reads the PR's current body"

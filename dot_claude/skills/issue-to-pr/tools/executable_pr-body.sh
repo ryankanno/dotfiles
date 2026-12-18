@@ -44,7 +44,10 @@ n=$((10#${BASH_REMATCH[2]}))
 # survives the command substitution's newline stripping.
 body="$(cat; printf x)"
 body="${body%x}"
-if grep -Eqi "(^|[^[:alnum:]_])Closes[[:space:]]+#${n}([^0-9]|\$)" <<<"$body"; then
+# A code span or fence that quotes the line does not close the issue:
+# GitHub reads only a plain line, so drop fences and anchor at line start.
+unfenced=$(awk 'BEGIN { fence = 0 } /^[[:space:]]*```/ { fence = !fence; next } !fence' <<<"$body")
+if grep -Eqi "^[[:space:]]{0,3}Closes[[:space:]]+#${n}([^0-9]|\$)" <<<"$unfenced"; then
   printf '%s' "$body"
   exit 0
 fi

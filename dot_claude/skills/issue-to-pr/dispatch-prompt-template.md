@@ -90,7 +90,8 @@ entirely otherwise:>
   a staged `tests/*.sh` file stops that commit.
 - Commit conventionally, `type(scope): description`. Behavioral and
   structural changes land in separate commits. No attribution trailers.
-- Push and file the PR:
+- Write the body file first, then push and file the PR. The create
+  command below reads it:
 
   ```
   git push -u origin HEAD
