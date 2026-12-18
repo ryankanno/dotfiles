@@ -48,9 +48,12 @@ flowchart TD
     K -- "no" --> M["Capped-unrecovered:<br/>findings remain after 3 refine rounds"]
     J --> JB{"Convergence round blocking?"}
     JB -- "yes" --> K
-    JB -- "no: the pane stops" --> N{"Orchestrator ratifies:<br/>round.json head = headRefOid,<br/>review_scope full, comment posted<br/>(or a scanned draft, not owned),<br/>gate green in the worktree,<br/>every Rejected/Accepted holds,<br/>its own read of the diff holds"}
+    JB -- "no: the pane stops" --> N{"Orchestrator ratifies:<br/>round.json head = headRefOid,<br/>review_scope full, comment posted<br/>(or a scanned draft, not owned),<br/>gate green in the worktree,<br/>every Rejected/Accepted holds,<br/>its own read of the diff holds,<br/>the PR closes its gh issue"}
     N -- "yes" --> O["Clean or converged: gh pr ready if a draft,<br/>the loop ends"]
     N -- "a disposition or the read fails" --> K
+    N -- "a first item 1-4 failure or a first missing closing reference" --> Q["Send the pane what failed,<br/>then ratify again"]
+    Q --> N
+    N -- "a second failure on the same item 1-4 or 7" --> X
     X --> Z["Final message: the report"]
     Y --> Z
     P --> Z

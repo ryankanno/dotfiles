@@ -34,8 +34,17 @@ manifest slot into a command; read the manifest, then use the binding.
 One interactive moment. Collect and confirm, then go silent:
 
 1. **The task.** Accept any of:
-   - gh issue: `123`, `#123`, a URL, or `owner/repo#123`
-     (extract: `gh issue view <n> --json title,body`)
+   - gh issue: `123`, `#123`, a URL, or `owner/repo#123`. When the
+     locator names a repository (`owner/repo#<n>` or
+     `github.com/<owner>/<repo>/issues/<n>`), take its `owner/repo`
+     part (before `#<n>`, or the first two path segments of the URL),
+     and compare it with
+     `gh repo view --json nameWithOwner -q .nameWithOwner`, ignoring
+     case. A non-zero read is a failed read: re-read it once; a second
+     failure stops intake with the read's error. When the repositories
+     differ, surface the mismatch with the brief and stop before
+     dispatch: a gh source must live in the PR's repository. Then
+     extract the issue with `gh issue view <n> --json title,body`.
    - markdown todo: `<path>:<line>` of a `- [ ]` item
      (extract: the item line plus its indented detail lines)
    - HTML file: `<path>` plus the element to read
@@ -79,7 +88,9 @@ pane waits on the human: `workmux status` shows it waiting, and that is
 not pane death. Do not redispatch, nudge, or answer for the human; wait
 until the pane moves on to code or files the PR.
 
-`Closes #<n>` goes in the PR body for gh sources and closes on merge.
+`Closes #<issue>` goes in the PR body for gh sources and closes on merge.
+A gh source must live in the same repository as the PR: the body line
+does not name another repository.
 For markdown and HTML sources, the PR is the record.
 
 ## 2. Idempotency before creation
@@ -209,16 +220,32 @@ directory is `$HOME/.cache/pr-loop/<owner/repo>/pr-<n>/round-<N>/`.
    read. Run no reviewer and no critic. A problem it finds is handled
    like a disposition that does not hold. Do it before items 3 and 5
    read the round comments.
+7. **The PR closes its gh issue.** For a gh-issue source only, read
+   `gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'`,
+   where `<n>` is the PR number and `<issue>` is the source issue
+   number. The output must contain a line that equals `<issue>`. A
+   non-zero read is a failed check, not a missing line: re-read it once;
+   a second failure ends the loop `blocked` with the read's error. A zero
+   exit whose output has no line equal to `<issue>` means the PR does
+   not close issue `<issue>`: send the pane the missing `Closes #<issue>`
+   line, which it adds through
+   `$HOME/.claude/skills/issue-to-pr/tools/pr-body.sh --type gh --locator <source locator>`
+   over the PR's current body (`gh pr view <n> --json body -q .body`),
+   then `gh pr edit <n> --body-file <body file>`, and reads
+   `closingIssuesReferences` once more. For a markdown or HTML source,
+   item 7 is n/a and counts as holding. Read
+   [`send.md`](send.md)'s closing-reference instruction before you send
+   it.
 
 Then decide:
 
 - The pane stopped on `blocked: PR <n> conflicts with <base>`: decide
   this before the rulings below. Follow [`send.md`](send.md)'s
   convergence instruction.
-- All six hold and the newest round (a clean round 1 or the
+- All seven hold and the newest round (a clean round 1 or the
   convergence round) is `No issues found.`: the
   loop ends `clean`.
-- All six hold and the convergence round is `converged (all blocking
+- All seven hold and the convergence round is `converged (all blocking
   findings low and dispositioned).`: the loop ends `converged`, with the
   accepted judgment calls listed in the final report.
 - The loop ends `clean` or `converged`, and
@@ -232,9 +259,10 @@ Then decide:
 - A disposition does not hold and the cap is spent, or the pane
   stopped on `cap spent`: the loop ends `capped-unrecovered`, with the
   remaining findings quoted in the report.
-- Items 1 to 4 fail: send the pane what failed (a stale head, a missing
-  full-PR round, a missing comment). A second failure on the same item
-  ends the loop `blocked`.
+- Items 1 to 4 fail, or item 7 finds a missing closing reference: send
+  the pane what failed (a stale head, a missing full-PR round, a missing
+  comment, or a missing closing reference). A second failure on the same
+  item ends the loop `blocked`.
 
 ## 7. The final report
 
@@ -251,7 +279,12 @@ why. The verdict is one of these:
   calls are listed)
 - `capped-unrecovered` (blocking findings remain after 3 refine rounds)
 - `blocked` (pane death after redispatch, no gate found, scan hit, a
-  PR that is not `OPEN` before a refine, a PR that conflicts with its
+  PR that is not `OPEN` before a refine or a closing-reference
+  instruction, a twice-failed state read before a refine or a
+  closing-reference instruction, a second failed
+  `closingIssuesReferences` read, a closing reference still missing
+  after the pane's retry, a second failure on the same item among items
+  1 to 4 or 7, a PR that conflicts with its
   base, a convergence round with no
   critic, the pane's `Stop: blocked: <reason>` on a `pr-round.sh` exit
   (the exit-code table in the dispatch template's "Review rounds"

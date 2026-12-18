@@ -736,6 +736,155 @@ o1="$(env LC_ALL= LANG=en_US.UTF-8 "$BRANCH" --type gh --locator x --title 'Caf�
 o2="$(env LC_ALL= LANG=C "$BRANCH" --type gh --locator x --title 'Café Crème' <<<t)"
 assert_eq "$o1" "$o2" "same slug under any locale"
 
+PRBODY="$TOOLS/executable_pr-body.sh"
+pr_body() { # stdin body, args -> OUT, ERR, RC
+  "$PRBODY" "$@" >"$WS/pr-body.out" 2>"$WS/pr-body.err"; RC=$?
+  OUT="$(cat "$WS/pr-body.out"; printf x)"; OUT="${OUT%x}"
+  ERR="$(cat "$WS/pr-body.err")"
+}
+
+echo "pr-body: a gh source body ends with Closes #<n>"
+new_sandbox
+pr_body --type gh --locator 'owner/repo#68' <<<'Body text.'
+assert_eq "$RC" 0 "exits 0"
+assert_eq "$OUT" $'Body text.\nCloses #68\n' "appends the closing line after a newline"
+
+echo "pr-body: every gh locator form names the issue"
+new_sandbox
+for loc in '68' '#68' 'owner/repo#68' 'https://github.com/owner/repo/issues/68' 'https://github.com/owner/repo/issues/68/' 'https://github.com/owner/repo/issues/68#issuecomment-1' 'https://github.com/owner/repo/issues/68?notification_referrer_id=1' 'https://github.com/owner/repo/issues/68/?notification_referrer_id=1'; do
+  pr_body --type gh --locator "$loc" <<<x
+  assert_eq "$RC" 0 "$loc exits 0"
+  assert_eq "$OUT" $'x\nCloses #68\n' "$loc appends Closes #68"
+done
+
+echo "pr-body: a body without a trailing newline still gets its own line"
+new_sandbox
+printf 'Body' >"$WS/in"
+pr_body --type gh --locator '68' <"$WS/in"
+assert_eq "$RC" 0 "exits 0"
+assert_eq "$OUT" $'Body\nCloses #68\n' "separates the closing line from the body"
+
+echo "pr-body: an existing Closes line is not repeated"
+new_sandbox
+printf 'Body.\nCloses #68\n\n' >"$WS/in"
+"$PRBODY" --type gh --locator 'owner/repo#68' <"$WS/in" >"$WS/out"; RC=$?
+assert_eq "$RC" 0 "exits 0"
+if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1)); printf 'FAIL: an existing Closes line is left verbatim\n'
+fi
+
+echo "pr-body: an existing Closes line near the top of a large body is not repeated"
+new_sandbox
+{ printf 'Closes #68\n'; printf '%70000s\n' ''; } >"$WS/in"
+"$PRBODY" --type gh --locator 'owner/repo#68' <"$WS/in" >"$WS/out"; RC=$?
+assert_eq "$RC" 0 "exits 0"
+if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1)); printf 'FAIL: a large body with Closes near the top is left verbatim\n'
+fi
+
+echo "pr-body: a lowercase closes line is not repeated"
+new_sandbox
+printf 'Body.\ncloses #68\n' >"$WS/in"
+"$PRBODY" --type gh --locator 'owner/repo#68' <"$WS/in" >"$WS/out"; RC=$?
+assert_eq "$RC" 0 "exits 0"
+if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1)); printf 'FAIL: a lowercase closes line is left verbatim\n'
+fi
+
+echo "pr-body: a code-span or fenced Closes line does not count as the closing line"
+new_sandbox
+printf 'Use `Closes #68` in code.\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "inline code exits 0"
+assert_eq "$OUT" $'Use `Closes #68` in code.\nCloses #68\n' "inline code does not suppress the closing line"
+printf 'Body.\n\n```\nCloses #68\n```\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "a fenced body exits 0"
+assert_eq "$OUT" $'Body.\n\n```\nCloses #68\n```\nCloses #68\n' "a fenced closing line does not suppress the real one"
+printf 'Body.\n\n~~~\nCloses #68\n~~~\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "a tilde-fenced body exits 0"
+assert_eq "$OUT" $'Body.\n\n~~~\nCloses #68\n~~~\nCloses #68\n' "a tilde fence does not suppress the closing line"
+printf 'Body.\n\n````md\n```\nCloses #68\n```\n````\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "a nested-fence body exits 0"
+assert_eq "$OUT" $'Body.\n\n````md\n```\nCloses #68\n```\n````\nCloses #68\n' "a longer fence does not close early"
+printf 'Body.\n\n```\nCloses #68\n```\nCloses #68\n' >"$WS/in"
+"$PRBODY" --type gh --locator 'owner/repo#68' <"$WS/in" >"$WS/out"; RC=$?
+assert_eq "$RC" 0 "a fenced plus real line exits 0"
+if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1)); printf 'FAIL: a real line after a fence is left verbatim\n'
+fi
+printf 'This PR closes #68 as part of the work.\n' >"$WS/in"
+"$PRBODY" --type gh --locator 'owner/repo#68' <"$WS/in" >"$WS/out"; RC=$?
+assert_eq "$RC" 0 "a mid-line keyword exits 0"
+if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1)); printf 'FAIL: a mid-line closing keyword is left verbatim\n'
+fi
+
+printf 'Body.\n\n```\ncode\nCloses #68\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "an unclosed fence exits 0"
+assert_eq "$OUT" $'Body.\n\n```\ncode\nCloses #68\n```\nCloses #68\n' "an unclosed fence is closed before the appended line"
+printf 'Body.\n\n~~~\ncode\nCloses #68\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "an unclosed tilde fence exits 0"
+assert_eq "$OUT" $'Body.\n\n~~~\ncode\nCloses #68\n~~~\nCloses #68\n' "an unclosed tilde fence is closed before the appended line"
+printf 'Body.\n\n````md\ncode\nCloses #68\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "an unclosed long fence exits 0"
+assert_eq "$OUT" $'Body.\n\n````md\ncode\nCloses #68\n````\nCloses #68\n' "an unclosed long fence is closed with its own run"
+printf 'Use ``Closes #68`` here.\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "a multi-backtick span exits 0"
+assert_eq "$OUT" $'Use ``Closes #68`` here.\nCloses #68\n' "a multi-backtick span does not suppress the closing line"
+printf 'Body.\n\n    Closes #68\n\nprose\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "an indented code body exits 0"
+assert_eq "$OUT" $'Body.\n\n    Closes #68\n\nprose\nCloses #68\n' "an indented code line does not suppress the closing line"
+printf 'Body.\n\n    ```\n    code\n\nCloses #68\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "an indented fence body exits 0"
+assert_eq "$OUT" $'Body.\n\n    ```\n    code\n\nCloses #68\n' "an indented fence does not open a phantom fence"
+printf 'Body.\n\n```\nCloses #68\n```js\n```\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "a closer with trailing text exits 0"
+assert_eq "$OUT" $'Body.\n\n```\nCloses #68\n```js\n```\nCloses #68\n' "a closer with trailing text does not close the fence"
+
+echo "pr-body: a longer issue number does not count as the issue"
+new_sandbox
+pr_body --type gh --locator '68' <<<'Closes #680'
+assert_eq "$RC" 0 "exits 0"
+assert_eq "$OUT" $'Closes #680\nCloses #68\n' "still appends Closes #68"
+
+echo "pr-body: markdown and html bodies stay unchanged"
+new_sandbox
+for type in md html; do
+  printf 'Body.\n\n' >"$WS/in"
+  "$PRBODY" --type "$type" --locator 'todo.md:4' <"$WS/in" >"$WS/out"; RC=$?
+  assert_eq "$RC" 0 "$type exits 0"
+  if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+    FAIL=$((FAIL + 1)); printf 'FAIL: %s body is left verbatim\n' "$type"
+  fi
+done
+
+echo "pr-body: a gh locator without an issue number is a usage error"
+new_sandbox
+pr_body --type gh --locator 'owner/repo' <<<x
+assert_eq "$RC" 2 "exits 2"
+assert_contains "$ERR" 'usage:' "prints usage"
+
+echo "pr-body: a zero issue, an unknown type, and a missing value are usage errors"
+new_sandbox
+pr_body --type gh --locator '#0' <<<x
+assert_eq "$RC" 2 "a zero issue exits 2"
+pr_body --type jira --locator 'todo.md:4' <<<x
+assert_eq "$RC" 2 "an unknown type exits 2"
+pr_body --type <<<x
+assert_eq "$RC" 2 "a missing --type value exits 2"
+pr_body --type gh --locator <<<x
+assert_eq "$RC" 2 "a missing --locator value exits 2"
+
 PRR="$TOOLS/executable_pr-round.sh"
 
 make_pr_round_env() {
@@ -4070,8 +4219,8 @@ assert_contains "$S" '6. **The orchestrator'"'"'s own read.** Read `git diff ori
 assert_contains "$S" 'Run no reviewer and no critic. A problem it finds is handled like a disposition that does not hold.' "a problem the read finds is handled like a failed disposition"
 assert_contains "$S" 'Do it before items 3 and 5 read the round comments.' "the orchestrator's pass comes before it reads the other sources"
 assert_contains "$S" 'so this audit and the read in item 6 are the loop'"'"'s independent checks.' "step 6 names both independent checks"
-assert_contains "$S" '- All six hold and the newest round' "the clean decision counts six items"
-assert_not_contains "$S" 'All five hold' "no decision counts five items"
+assert_contains "$S" '- All seven hold and the newest round' "the clean decision counts seven items"
+assert_not_contains "$S" 'All six hold' "no decision counts six items"
 assert_contains "$S" 'Check each `known` reason against the issue or the commit it names.' "item 5 checks a known reason"
 assert_contains "$S" 'A rejection of a runtime or framework semantics claim without a probe does not hold.' "item 5 needs a probe for a semantics rejection"
 S="$(skill_section issue-to-pr/SKILL.md '## 5. The implementer')"
@@ -4192,5 +4341,85 @@ assert_contains "$S" 'a convergence round is `converged` only on a low finding w
 S="$(skill_section issue-to-pr/SKILL.md '## 5. The implementer')"
 assert_contains "$S" 'A convergence round on the same head blocks only on high findings and on findings without a line (pr-review §5).' "issue-to-pr says what a convergence round blocks on"
 assert_contains "$S" 'A `converged` end is rare.' "issue-to-pr says converged is rare"
+
+# The loop's PR body closes its gh issue through pr-body.sh, and ratification checks it (issue #68).
+echo "skills: the loop writes a gh PR body through pr-body.sh and ratification checks closingIssuesReferences"
+S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## How to work')"
+assert_contains "$S" 'tools/pr-body.sh --type <source-type> --locator <source locator>' "the dispatch writes the body through pr-body.sh"
+assert_contains "$S" 'Then push and file the PR; the create command reads the body file' "the dispatch creates the body before the PR"
+assert_eq "$(awk '/pr-body.sh --type/ { body = NR } /Then push and file the PR/ { push = NR } END { print (body < push) ? "before" : "after" }' "$ROOT/dot_claude/skills/issue-to-pr/dispatch-prompt-template.md")" "before" "the body recipe precedes the create command"
+assert_contains "$S" 'two separate files outside the worktree' "the dispatch keeps the draft and body files outside the worktree"
+assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "the dispatch verifies the closing reference"
+assert_contains "$S" 'gh pr view <n> --json body -q .body' "the retry reads the PR's current body"
+assert_contains "$S" 'read `closingIssuesReferences` once more' "the retry re-reads the closing reference"
+assert_contains "$S" 'gh pr edit <n> --body-file <body file>' "a missing closing reference is added through pr-body.sh"
+S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## Review rounds')"
+assert_contains "$S" 'A closing-reference instruction can also arrive' "the pane knows a closing-reference instruction can arrive"
+S="$(skill_section issue-to-pr/SKILL.md '## 1. Intake')"
+assert_contains "$S" 'Closes #<issue>' "§1 names the issue placeholder"
+assert_contains "$S" 'must live in the same repository as the PR' "§1 limits a gh source to the PR's repository"
+assert_contains "$S" 'gh repo view --json nameWithOwner' "§1 names the repository check"
+assert_contains "$S" 'ignoring case' "§1 compares repository names case-insensitively"
+assert_contains "$S" 'first two path segments of the URL' "§1 keeps the URL's owner/repo"
+assert_contains "$S" 'before `#<n>`' "§1 strips the issue from the owner/repo form"
+assert_contains "$S" 'github.com/<owner>/<repo>/issues/<n>' "§1 names the URL locator form"
+assert_contains "$S" 're-read it once; a second failure stops intake with the read' "§1 retries a failed repository read"
+assert_contains "$S" 'Then extract the issue with `gh issue view <n> --json title,body`' "§1 gates the extraction command behind the repository check"
+assert_contains "$S" 'stop before dispatch' "§1 stops a mismatched locator"
+S="$(skill_section issue-to-pr/SKILL.md '## 6. Ratification')"
+assert_contains "$S" '7. **The PR closes its gh issue.** For a gh-issue source only' "ratification has a gh-only closing-reference item"
+assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "ratification checks closingIssuesReferences"
+assert_contains "$S" 'The output must contain a line that equals `<issue>`' "item 7 compares a whole line to the source issue"
+assert_contains "$S" 'A non-zero read is a failed check' "a failed read is not a missing closing reference"
+assert_contains "$S" 're-read it once' "item 7 retries the closing read once"
+assert_contains "$S" 'Closes #<issue>' "the closing line names the issue, not the PR"
+assert_contains "$S" 'item 7 is n/a and counts as holding' "a markdown or HTML source counts item 7 as holding"
+assert_contains "$S" '$HOME/.claude/skills/issue-to-pr/tools/pr-body.sh' "item 7 names the tool's absolute path"
+assert_contains "$S" '--type gh --locator <source locator>' "item 7 names the tool's required flags"
+assert_contains "$S" 'gh pr view <n> --json body -q .body' "the retry reads the PR's current body"
+assert_contains "$S" 'All seven hold and the newest round' "the clean decision counts the closing-reference item"
+assert_contains "$S" 'a missing closing reference' "a failed closing reference is sent to the pane"
+S="$(skill_section issue-to-pr/send.md '## A closing-reference instruction')"
+assert_contains "$S" 'gh pr view <n> --json state -q .state' "send.md checks the PR is open"
+assert_contains "$S" 'A non-zero state read is a failed check' "send.md handles a failed state read"
+assert_contains "$S" 'The body file is a second `mktemp` outside the worktree' "send.md keeps the body file outside the worktree"
+assert_contains "$S" '$HOME/.claude/skills/issue-to-pr/tools/pr-body.sh' "send.md names the tool's absolute path"
+assert_contains "$S" '--type gh --locator <source locator>' "send.md names the tool's required flags"
+assert_contains "$S" "workmux send <handle> 'PR" "send.md single-quotes the message so expansions stay literal"
+assert_contains "$S" "stop again.'" "send.md closes the single-quoted message"
+assert_contains "$S" 're-read it once' "send.md retries the state read once"
+S="$(skill_section issue-to-pr/send.md '## A refine instruction')"
+assert_contains "$S" 'A non-zero state read is a failed check' "the refine instruction handles a failed state read"
+assert_contains "$S" 're-read it once' "the refine instruction retries the state read once"
+S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## How to work')"
+assert_contains "$S" 'A non-zero exit on either read is a failed check' "the dispatch treats either failed read as a failed check"
+needle="stop with \`blocked: <the read's error>\`"
+assert_contains "$S" "$needle" "the dispatch names the failed-read stop state"
+assert_contains "$S" 'A zero exit from the re-read whose output has no line equal to' "the dispatch names the omission branch"
+assert_contains "$S" 'blocked: the closing reference is still missing' "the dispatch omission branch names its stop"
+S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## Review rounds')"
+assert_contains "$S" "read the PR's current body" "the stopped pane knows the retry's input"
+assert_contains "$S" 'prints a line equal to `<issue>`, stop with the state step 4 names' "the dispatch's success branch is a whole line and names its stop"
+assert_contains "$S" 'report the missing closing reference and stop with' "a zero-exit omission is a missing reference, not a failed read"
+needle="blocked: the closing reference is still missing"
+assert_contains "$S" "$needle" "the omission branch names its blocked stop"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/send.md")"
+assert_contains "$S" '## A closing-reference instruction' "send.md documents the closing-reference instruction"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/flow.md")"
+assert_contains "$S" 'the PR closes its gh issue' "flow.md's ratification node names the closing reference"
+assert_contains "$S" 'a disposition or the read fails' "flow.md keeps the refine edge narrow"
+assert_contains "$S" 'a first item 1-4 failure or a first missing closing reference" --> Q' "flow.md sends a first item failure back to the pane"
+assert_contains "$S" 'a second failure on the same item 1-4 or 7' "flow.md routes a same-item failure to blocked"
+S="$(skill_section issue-to-pr/SKILL.md '## 6. Ratification')"
+assert_contains "$S" 'Items 1 to 4 fail, or item 7 finds a missing closing reference: send the pane what failed' "§6 defines the first-failure send-back"
+assert_contains "$S" 'A second failure on the same item ends the loop `blocked`' "§6 defines the same-item blocked ruling"
+S="$(skill_section issue-to-pr/SKILL.md '## 7. The final report')"
+assert_contains "$S" 'a twice-failed state read before a refine or a closing-reference instruction' "the blocked list names a failed state read"
+assert_contains "$S" 'a second failed `closingIssuesReferences` read' "the blocked list names a failed closing read"
+assert_contains "$S" 'a closing reference still missing after the pane'"'"'s retry' "the blocked list names a reference missing after the retry"
+assert_contains "$S" 'a second failure on the same item among items 1 to 4 or 7' "the blocked list names a same-item repeat"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/final-report-template.md")"
+assert_contains "$S" '| 7. The PR closes its gh issue |' "the final report records the closing reference"
+assert_contains "$S" 'n/a (markdown or HTML source)' "the final report says what to write for a non-gh source"
 
 report

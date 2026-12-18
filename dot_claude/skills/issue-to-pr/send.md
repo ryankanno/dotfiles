@@ -9,7 +9,8 @@ A disposition does not hold, and refine rounds remain.
 Before you send a refine instruction, check that the PR is `OPEN`
 (`gh pr view <n> --json state -q .state`). When it is not, send
 nothing, and the loop ends `blocked` with the reason "PR <n> is
-<state>".
+<state>". A non-zero state read is a failed check: re-read it once; a
+second failure ends the loop `blocked` with the read's error.
 
 ```bash
 workmux send <handle> "Refine round <k> on PR <n>: the orchestrator overrules <finding>: <reason>. Run the pr-refine skill on it, then the convergence round."
@@ -24,6 +25,24 @@ nothing to the instruction beyond the finding and the reason: no fix
 directions and no retry policy. `workmux send` prints nothing when it
 succeeds. Verify the delivery with `workmux capture <handle>`, and
 send again only when the capture does not show the instruction.
+
+## A closing-reference instruction
+
+The PR is `OPEN` and does not close its gh issue (issue-to-pr §6 item
+7). Before you send, check that the PR is `OPEN`
+(`gh pr view <n> --json state -q .state`). When it is not, send
+nothing, and the loop ends `blocked` with the reason "PR <n> is
+<state>". A non-zero state read is a failed check: re-read it once; a
+second failure ends the loop `blocked` with the read's error.
+
+The body file is a second `mktemp` outside the worktree, as the
+dispatch prompt says. Send the issue number and the fix:
+
+```bash
+workmux send <handle> 'PR <n> does not close issue <issue>: read the PR body with gh pr view <n> --json body -q .body, run $HOME/.claude/skills/issue-to-pr/tools/pr-body.sh --type gh --locator <source locator> over it, write the output to a body file outside the worktree, run gh pr edit <n> --body-file <body file>, re-read closingIssuesReferences, then stop again.'
+```
+
+Verify the delivery as for a refine instruction.
 
 ## A convergence instruction after a conflict stop
 

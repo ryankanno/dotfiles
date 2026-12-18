@@ -90,7 +90,18 @@ entirely otherwise:>
   a staged `tests/*.sh` file stops that commit.
 - Commit conventionally, `type(scope): description`. Behavioral and
   structural changes land in separate commits. No attribution trailers.
-- Push and file the PR:
+- Write the draft body and the tool's output to two separate files
+  outside the worktree (`mktemp` for each): an inline `--body` breaks on
+  the quotes and backticks a multi-line body holds, and a body file
+  inside the worktree can be committed. Then pass the draft through the
+  body tool, which adds `Closes #<issue>` for a gh source and leaves
+  markdown and HTML bodies unchanged:
+
+  ```
+  $HOME/.claude/skills/issue-to-pr/tools/pr-body.sh --type <source-type> --locator <source locator> <"<draft file>" >"<body file>"
+  ```
+
+  Then push and file the PR; the create command reads the body file:
 
   ```
   git push -u origin HEAD
@@ -101,11 +112,17 @@ entirely otherwise:>
   merges a ready PR before its review rounds finish. The orchestrator
   marks it ready when the loop ends clean or converged.
 
-  Write the body to a file outside the worktree first (`mktemp`): an
-  inline `--body` breaks on the quotes and backticks a multi-line body
-  holds, and a body file inside the worktree can be committed. The PR
-  body carries `Closes #<n>` <only for gh issue sources; omit this
-  line entirely for markdown or HTML sources>.
+  After `gh pr create`, a gh source's PR must list its source issue
+  number (`<issue>`) in
+  `gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'`,
+  where `<n>` is the PR number. When it does not, run the tool over the
+  PR's current body (`gh pr view <n> --json body -q .body`), write its
+  output to the body file, run `gh pr edit <n> --body-file <body file>`,
+  and read `closingIssuesReferences` once more. A non-zero exit on
+  either read is a failed check, not a missing line: stop with
+  `blocked: <the read's error>`. A zero exit from the re-read whose
+  output has no line equal to `<issue>` stops with
+  `blocked: the closing reference is still missing`.
 - Never force-push.
 - If an open PR already exists on this branch, do not create another:
   verify it with `gh pr view` and continue the work on it.
@@ -188,6 +205,15 @@ a `round.json` yet, run round 1 at that head instead, by step 1. When the newest
 round still has blocking findings, run step 2 first, while refine
 rounds remain. When no refine rounds remain, stop with `cap spent`.
 Otherwise stop as step 4 says.
+A closing-reference instruction can also arrive when the PR does not
+close its gh issue. Run the retry in "How to work": read the PR's
+current body (`gh pr view <n> --json body -q .body`), run the tool over
+it, `gh pr edit <n> --body-file <body file>`, and re-read
+`closingIssuesReferences`. When the re-read exits non-zero, stop with
+`blocked: <the read's error>`. When it exits 0 and prints a line equal
+to `<issue>`, stop with the state step 4 names. When it exits 0 and has
+no line equal to `<issue>`, report the missing closing reference and
+stop with `blocked: the closing reference is still missing`.
 <only when intake set the reviewer's effort, timeout, tool cap, token
 budget, concurrency or exclude; omit this line otherwise, and keep only
 the flags intake set:>
