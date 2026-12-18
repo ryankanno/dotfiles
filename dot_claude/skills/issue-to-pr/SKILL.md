@@ -34,15 +34,16 @@ manifest slot into a command; read the manifest, then use the binding.
 One interactive moment. Collect and confirm, then go silent:
 
 1. **The task.** Accept any of:
-   - gh issue: `123`, `#123`, a URL, or `owner/repo#123`
-     (extract: `gh issue view <n> --json title,body`). When the locator
-     names a repository, compare that repository (its `owner/repo`
-     part, without `#<n>`, ignoring case) with
-     `gh repo view --json nameWithOwner -q .nameWithOwner`. A non-zero
-     read is a failed read: re-read it once; a second failure stops
-     intake with the read's error. When the repositories differ, surface
-     the mismatch with the brief and stop before dispatch: a gh source
-     must live in the PR's repository.
+   - gh issue: `123`, `#123`, a URL, or `owner/repo#123`. When the
+     locator names a repository (`owner/repo#<n>` or
+     `github.com/<owner>/<repo>/issues/<n>`), take its `owner/repo`
+     part, dropping `#<n>` or the URL's path, and compare it with
+     `gh repo view --json nameWithOwner -q .nameWithOwner`, ignoring
+     case. A non-zero read is a failed read: re-read it once; a second
+     failure stops intake with the read's error. When the repositories
+     differ, surface the mismatch with the brief and stop before
+     dispatch: a gh source must live in the PR's repository. Then
+     extract the issue with `gh issue view <n> --json title,body`.
    - markdown todo: `<path>:<line>` of a `- [ ]` item
      (extract: the item line plus its indented detail lines)
    - HTML file: `<path>` plus the element to read

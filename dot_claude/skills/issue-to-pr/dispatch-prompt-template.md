@@ -120,7 +120,9 @@ entirely otherwise:>
   output to the body file, run `gh pr edit <n> --body-file <body file>`,
   and read `closingIssuesReferences` once more. A non-zero exit on
   either read is a failed check, not a missing line: stop with
-  `blocked: <the read's error>`.
+  `blocked: <the read's error>`. A zero exit whose output has no line
+  equal to `<issue>` stops with
+  `blocked: the closing reference is still missing`.
 - Never force-push.
 - If an open PR already exists on this branch, do not create another:
   verify it with `gh pr view` and continue the work on it.

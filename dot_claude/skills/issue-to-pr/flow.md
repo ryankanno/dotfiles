@@ -53,7 +53,7 @@ flowchart TD
     N -- "a disposition or the read fails" --> K
     N -- "a first item 1-4 failure or a missing closing reference" --> Q["Send the pane what failed,<br/>then ratify again"]
     Q --> N
-    N -- "a repeated item 1-4 or 7 failure" --> X
+    N -- "a second failure on the same item 1-4" --> X
     X --> Z["Final message: the report"]
     Y --> Z
     P --> Z
