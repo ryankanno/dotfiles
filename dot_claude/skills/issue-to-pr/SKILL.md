@@ -38,7 +38,8 @@ One interactive moment. Collect and confirm, then go silent:
      locator names a repository (`owner/repo#<n>` or
      `github.com/<owner>/<repo>/issues/<n>`), take its `owner/repo`
      part (before `#<n>`, or the first two path segments of the URL),
-     and compare it with `gh repo view --json nameWithOwner -q .nameWithOwner`, ignoring
+     and compare it with
+     `gh repo view --json nameWithOwner -q .nameWithOwner`, ignoring
      case. A non-zero read is a failed read: re-read it once; a second
      failure stops intake with the read's error. When the repositories
      differ, surface the mismatch with the brief and stop before
@@ -283,7 +284,7 @@ why. The verdict is one of these:
   closing-reference instruction, a second failed
   `closingIssuesReferences` read, a closing reference still missing
   after the pane's retry, a second failure on the same item among items
-  1 to 4, a PR that conflicts with its
+  1 to 4 or 7, a PR that conflicts with its
   base, a convergence round with no
   critic, the pane's `Stop: blocked: <reason>` on a `pr-round.sh` exit
   (the exit-code table in the dispatch template's "Review rounds"
