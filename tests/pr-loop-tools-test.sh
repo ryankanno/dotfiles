@@ -801,6 +801,26 @@ printf 'Body.\n\n```\nCloses #68\n```\n' >"$WS/in"
 pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
 assert_eq "$RC" 0 "a fenced body exits 0"
 assert_eq "$OUT" $'Body.\n\n```\nCloses #68\n```\nCloses #68\n' "a fenced closing line does not suppress the real one"
+printf 'Body.\n\n~~~\nCloses #68\n~~~\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "a tilde-fenced body exits 0"
+assert_eq "$OUT" $'Body.\n\n~~~\nCloses #68\n~~~\nCloses #68\n' "a tilde fence does not suppress the closing line"
+printf 'Body.\n\n````md\n```\nCloses #68\n```\n````\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "a nested-fence body exits 0"
+assert_eq "$OUT" $'Body.\n\n````md\n```\nCloses #68\n```\n````\nCloses #68\n' "a longer fence does not close early"
+printf 'Body.\n\n```\nCloses #68\n```\nCloses #68\n' >"$WS/in"
+"$PRBODY" --type gh --locator 'owner/repo#68' <"$WS/in" >"$WS/out"; RC=$?
+assert_eq "$RC" 0 "a fenced plus real line exits 0"
+if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1)); printf 'FAIL: a real line after a fence is left verbatim\n'
+fi
+printf 'This PR closes #68 as part of the work.\n' >"$WS/in"
+"$PRBODY" --type gh --locator 'owner/repo#68' <"$WS/in" >"$WS/out"; RC=$?
+assert_eq "$RC" 0 "a mid-line keyword exits 0"
+if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1)); printf 'FAIL: a mid-line closing keyword is left verbatim\n'
+fi
 
 echo "pr-body: a longer issue number does not count as the issue"
 new_sandbox
@@ -4268,7 +4288,7 @@ assert_contains "$S" 'A `converged` end is rare.' "issue-to-pr says converged is
 echo "skills: the loop writes a gh PR body through pr-body.sh and ratification checks closingIssuesReferences"
 S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## How to work')"
 assert_contains "$S" 'tools/pr-body.sh --type <source-type> --locator <source locator>' "the dispatch writes the body through pr-body.sh"
-assert_contains "$S" 'Write the body file first' "the dispatch creates the body before the PR"
+assert_contains "$S" 'Then push and file the PR; the create command reads the body file' "the dispatch creates the body before the PR"
 assert_contains "$S" 'two separate files outside the worktree' "the dispatch keeps the draft and body files outside the worktree"
 assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "the dispatch verifies the closing reference"
 assert_contains "$S" 'gh pr view <n> --json body -q .body' "the retry reads the PR's current body"

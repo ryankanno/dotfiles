@@ -44,10 +44,25 @@ n=$((10#${BASH_REMATCH[2]}))
 # survives the command substitution's newline stripping.
 body="$(cat; printf x)"
 body="${body%x}"
-# A code span or fence that quotes the line does not close the issue:
-# GitHub reads only a plain line, so drop fences and anchor at line start.
-unfenced=$(awk 'BEGIN { fence = 0 } /^[[:space:]]*```/ { fence = !fence; next } !fence' <<<"$body")
-if grep -Eqi "^[[:space:]]{0,3}Closes[[:space:]]+#${n}([^0-9]|\$)" <<<"$unfenced"; then
+# A code span, or a backtick or tilde fence, that quotes the line does
+# not close the issue. Strip fences by character and length, then inline
+# spans; GitHub reads only plain text.
+unfenced=$(awk '
+  BEGIN { fence_char = ""; fence_len = 0 }
+  {
+    if (match($0, /^[[:space:]]*(```+|~~~+)/)) {
+      run = substr($0, RSTART, RLENGTH)
+      sub(/^[[:space:]]*/, "", run)
+      char = substr(run, 1, 1)
+      len = length(run)
+      if (fence_char == "") { fence_char = char; fence_len = len; next }
+      if (char == fence_char && len >= fence_len) { fence_char = ""; fence_len = 0 }
+      next
+    }
+    if (fence_char == "") print
+  }' <<<"$body")
+unfenced=$(sed -E 's/`[^`]*`//g' <<<"$unfenced")
+if grep -Eqi "(^|[^[:alnum:]_])Closes[[:space:]]+#${n}([^0-9]|\$)" <<<"$unfenced"; then
   printf '%s' "$body"
   exit 0
 fi

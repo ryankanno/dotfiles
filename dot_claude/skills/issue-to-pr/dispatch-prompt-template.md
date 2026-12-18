@@ -90,19 +90,7 @@ entirely otherwise:>
   a staged `tests/*.sh` file stops that commit.
 - Commit conventionally, `type(scope): description`. Behavioral and
   structural changes land in separate commits. No attribution trailers.
-- Write the body file first, then push and file the PR. The create
-  command below reads it:
-
-  ```
-  git push -u origin HEAD
-  gh pr create --draft <--assignee @me only when the gh user is an admin of the repository; omit it otherwise> --title "<title>" --body-file <body file>
-  ```
-
-  Keep the PR a draft. A repository that auto-merges on green CI
-  merges a ready PR before its review rounds finish. The orchestrator
-  marks it ready when the loop ends clean or converged.
-
-  Write the draft body and the tool's output to two separate files
+- Write the draft body and the tool's output to two separate files
   outside the worktree (`mktemp` for each): an inline `--body` breaks on
   the quotes and backticks a multi-line body holds, and a body file
   inside the worktree can be committed. Then pass the draft through the
@@ -112,6 +100,17 @@ entirely otherwise:>
   ```
   $HOME/.claude/skills/issue-to-pr/tools/pr-body.sh --type <source-type> --locator <source locator> <"<draft file>" >"<body file>"
   ```
+
+  Then push and file the PR; the create command reads the body file:
+
+  ```
+  git push -u origin HEAD
+  gh pr create --draft <--assignee @me only when the gh user is an admin of the repository; omit it otherwise> --title "<title>" --body-file <body file>
+  ```
+
+  Keep the PR a draft. A repository that auto-merges on green CI
+  merges a ready PR before its review rounds finish. The orchestrator
+  marks it ready when the loop ends clean or converged.
 
   After `gh pr create`, a gh source's PR must list its source issue
   number (`<issue>`) in
