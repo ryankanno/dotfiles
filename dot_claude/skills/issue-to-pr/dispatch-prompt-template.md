@@ -211,7 +211,7 @@ it, `gh pr edit <n> --body-file <body file>`, and re-read
 `blocked: <the read's error>`. When it exits 0 and prints a line equal
 to `<issue>`, stop with the state step 4 names. When it exits 0 and has
 no line equal to `<issue>`, report the missing closing reference and
-stop with the state step 4 names.
+stop with `blocked: the closing reference is still missing`.
 <only when intake set the reviewer's effort, timeout, tool cap, token
 budget, concurrency or exclude; omit this line otherwise, and keep only
 the flags intake set:>

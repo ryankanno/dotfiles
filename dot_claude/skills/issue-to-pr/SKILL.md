@@ -36,10 +36,13 @@ One interactive moment. Collect and confirm, then go silent:
 1. **The task.** Accept any of:
    - gh issue: `123`, `#123`, a URL, or `owner/repo#123`
      (extract: `gh issue view <n> --json title,body`). When the locator
-     names `owner/repo`, compare it with
-     `gh repo view --json nameWithOwner -q .nameWithOwner`. When they
-     differ, surface the mismatch with the brief and stop before
-     dispatch: a gh source must live in the PR's repository.
+     names a repository, compare that repository (its `owner/repo`
+     part, without `#<n>`, ignoring case) with
+     `gh repo view --json nameWithOwner -q .nameWithOwner`. A non-zero
+     read is a failed read: re-read it once; a second failure stops
+     intake with the read's error. When the repositories differ, surface
+     the mismatch with the brief and stop before dispatch: a gh source
+     must live in the PR's repository.
    - markdown todo: `<path>:<line>` of a `- [ ]` item
      (extract: the item line plus its indented detail lines)
    - HTML file: `<path>` plus the element to read
@@ -275,10 +278,11 @@ why. The verdict is one of these:
 - `capped-unrecovered` (blocking findings remain after 3 refine rounds)
 - `blocked` (pane death after redispatch, no gate found, scan hit, a
   PR that is not `OPEN` before a refine or a closing-reference
-  instruction, a twice-failed state read before either instruction, a
-  second failed `closingIssuesReferences` read, a closing reference
-  still missing after the pane's retry, a repeated failure of items 1
-  to 4, a PR that conflicts with its
+  instruction, a twice-failed state read before a refine or a
+  closing-reference instruction, a second failed
+  `closingIssuesReferences` read, a closing reference still missing
+  after the pane's retry, a second failure on the same item among items
+  1 to 4, a PR that conflicts with its
   base, a convergence round with no
   critic, the pane's `Stop: blocked: <reason>` on a `pr-round.sh` exit
   (the exit-code table in the dispatch template's "Review rounds"
