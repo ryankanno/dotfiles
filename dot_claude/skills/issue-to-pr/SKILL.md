@@ -37,8 +37,8 @@ One interactive moment. Collect and confirm, then go silent:
    - gh issue: `123`, `#123`, a URL, or `owner/repo#123`. When the
      locator names a repository (`owner/repo#<n>` or
      `github.com/<owner>/<repo>/issues/<n>`), take its `owner/repo`
-     part, dropping `#<n>` or the URL's path, and compare it with
-     `gh repo view --json nameWithOwner -q .nameWithOwner`, ignoring
+     part (before `#<n>`, or the first two path segments of the URL),
+     and compare it with `gh repo view --json nameWithOwner -q .nameWithOwner`, ignoring
      case. A non-zero read is a failed read: re-read it once; a second
      failure stops intake with the read's error. When the repositories
      differ, surface the mismatch with the brief and stop before
