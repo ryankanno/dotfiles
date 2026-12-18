@@ -208,9 +208,10 @@ close its gh issue. Run the retry in "How to work": read the PR's
 current body (`gh pr view <n> --json body -q .body`), run the tool over
 it, `gh pr edit <n> --body-file <body file>`, and re-read
 `closingIssuesReferences`. When the re-read exits non-zero, stop with
-`blocked: <the read's error>`. When it exits 0 and prints `<issue>`,
-stop with the same state. When it exits 0 and omits `<issue>`, report
-the missing closing reference and stop with the same state.
+`blocked: <the read's error>`. When it exits 0 and prints a line equal
+to `<issue>`, stop with the state step 4 names. When it exits 0 and has
+no line equal to `<issue>`, report the missing closing reference and
+stop with the state step 4 names.
 <only when intake set the reviewer's effort, timeout, tool cap, token
 budget, concurrency or exclude; omit this line otherwise, and keep only
 the flags intake set:>

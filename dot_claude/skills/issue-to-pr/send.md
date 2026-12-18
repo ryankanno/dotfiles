@@ -9,7 +9,8 @@ A disposition does not hold, and refine rounds remain.
 Before you send a refine instruction, check that the PR is `OPEN`
 (`gh pr view <n> --json state -q .state`). When it is not, send
 nothing, and the loop ends `blocked` with the reason "PR <n> is
-<state>".
+<state>". A non-zero state read is a failed check: re-read it once; a
+second failure ends the loop `blocked` with the read's error.
 
 ```bash
 workmux send <handle> "Refine round <k> on PR <n>: the orchestrator overrules <finding>: <reason>. Run the pr-refine skill on it, then the convergence round."
