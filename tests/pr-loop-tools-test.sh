@@ -4310,6 +4310,7 @@ echo "skills: the loop writes a gh PR body through pr-body.sh and ratification c
 S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## How to work')"
 assert_contains "$S" 'tools/pr-body.sh --type <source-type> --locator <source locator>' "the dispatch writes the body through pr-body.sh"
 assert_contains "$S" 'Then push and file the PR; the create command reads the body file' "the dispatch creates the body before the PR"
+assert_eq "$(awk '/pr-body.sh --type/ { body = NR } /Then push and file the PR/ { push = NR } END { print (body < push) ? "before" : "after" }' "$ROOT/dot_claude/skills/issue-to-pr/dispatch-prompt-template.md")" "before" "the body recipe precedes the create command"
 assert_contains "$S" 'two separate files outside the worktree' "the dispatch keeps the draft and body files outside the worktree"
 assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "the dispatch verifies the closing reference"
 assert_contains "$S" 'gh pr view <n> --json body -q .body' "the retry reads the PR's current body"
