@@ -80,6 +80,8 @@ not pane death. Do not redispatch, nudge, or answer for the human; wait
 until the pane moves on to code or files the PR.
 
 `Closes #<issue>` goes in the PR body for gh sources and closes on merge.
+A gh source must live in the same repository as the PR: the body line
+does not name another repository.
 For markdown and HTML sources, the PR is the record.
 
 ## 2. Idempotency before creation
@@ -212,14 +214,15 @@ directory is `$HOME/.cache/pr-loop/<owner/repo>/pr-<n>/round-<N>/`.
 7. **The PR closes its gh issue.** For a gh-issue source only, read
    `gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'`,
    where `<n>` is the PR number and `<issue>` is the source issue
-   number. The output must print `<issue>`. A non-zero read is a failed
-   check, not a missing line: re-read it once; a second failure ends the
-   loop `blocked` with the read's error. A zero exit that does not print
-   `<issue>` means the PR does not close issue `<issue>`: send the pane
-   the missing `Closes #<issue>` line, which it adds through
-   `$HOME/.claude/skills/issue-to-pr/tools/pr-body.sh` over the PR's
-   current body (`gh pr view <n> --json body -q .body`), then
-   `gh pr edit <n> --body-file <body file>`, and reads
+   number. The output must contain a line that equals `<issue>`. A
+   non-zero read is a failed check, not a missing line: re-read it once;
+   a second failure ends the loop `blocked` with the read's error. A zero
+   exit whose output has no line equal to `<issue>` means the PR does
+   not close issue `<issue>`: send the pane the missing `Closes #<issue>`
+   line, which it adds through
+   `$HOME/.claude/skills/issue-to-pr/tools/pr-body.sh --type gh --locator <source locator>`
+   over the PR's current body (`gh pr view <n> --json body -q .body`),
+   then `gh pr edit <n> --body-file <body file>`, and reads
    `closingIssuesReferences` once more. For a markdown or HTML source,
    item 7 is n/a and counts as holding. Read
    [`send.md`](send.md)'s closing-reference instruction before you send
@@ -267,7 +270,10 @@ why. The verdict is one of these:
   calls are listed)
 - `capped-unrecovered` (blocking findings remain after 3 refine rounds)
 - `blocked` (pane death after redispatch, no gate found, scan hit, a
-  PR that is not `OPEN` before a refine, a PR that conflicts with its
+  PR that is not `OPEN` before a refine or a closing-reference
+  instruction, a second failed `closingIssuesReferences` read, a
+  closing reference still missing after the pane's retry, a PR that
+  conflicts with its
   base, a convergence round with no
   critic, the pane's `Stop: blocked: <reason>` on a `pr-round.sh` exit
   (the exit-code table in the dispatch template's "Review rounds"
