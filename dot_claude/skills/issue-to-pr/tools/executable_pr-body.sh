@@ -51,9 +51,10 @@ body="${body%x}"
 stripped=$(awk '
   BEGIN { fence_char = ""; fence_len = 0; fence_run = "" }
   {
-    if (match($0, /^[[:space:]]*(```+|~~~+)/)) {
+    if ($0 ~ /^\t/ || (match($0, /^[ ]*/) && RLENGTH > 3)) next
+    if (match($0, /^[ ]*(```+|~~~+)/)) {
       run = substr($0, RSTART, RLENGTH)
-      sub(/^[[:space:]]*/, "", run)
+      sub(/^[ ]*/, "", run)
       char = substr(run, 1, 1)
       len = length(run)
       if (fence_char == "") { fence_char = char; fence_len = len; fence_run = run; next }
@@ -63,7 +64,7 @@ stripped=$(awk '
       }
       next
     }
-    if (fence_char == "" && $0 !~ /^([[:space:]]{4,}|\t)/) print
+    if (fence_char == "") print
   }
   END { print "__PR_BODY_FENCE__" fence_run }
 ' <<<"$body")
