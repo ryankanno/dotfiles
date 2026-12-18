@@ -62,10 +62,26 @@ unfenced=$(awk '
     if (fence_char == "") print
   }' <<<"$body")
 unfenced=$(sed -E 's/`[^`]*`//g' <<<"$unfenced")
+fence_close=$(awk '
+  BEGIN { fence_char = ""; fence_len = 0; fence_run = "" }
+  {
+    if (match($0, /^[[:space:]]*(```+|~~~+)/)) {
+      run = substr($0, RSTART, RLENGTH)
+      sub(/^[[:space:]]*/, "", run)
+      char = substr(run, 1, 1)
+      len = length(run)
+      if (fence_char == "") { fence_char = char; fence_len = len; fence_run = run; next }
+      if (char == fence_char && len >= fence_len) { fence_char = ""; fence_len = 0; next }
+      next
+    }
+  }
+  END { if (fence_char != "") print fence_run }
+' <<<"$body")
 if grep -Eqi "(^|[^[:alnum:]_])Closes[[:space:]]+#${n}([^0-9]|\$)" <<<"$unfenced"; then
   printf '%s' "$body"
   exit 0
 fi
 printf '%s' "$body"
 [[ -z "$body" || "$body" == *$'\n' ]] || printf '\n'
+[[ -n "$fence_close" ]] && printf '%s\n' "$fence_close"
 printf 'Closes #%d\n' "$n"

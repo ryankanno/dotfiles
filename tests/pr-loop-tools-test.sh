@@ -822,6 +822,11 @@ if cmp -s "$WS/in" "$WS/out"; then PASS=$((PASS + 1)); else
   FAIL=$((FAIL + 1)); printf 'FAIL: a mid-line closing keyword is left verbatim\n'
 fi
 
+printf 'Body.\n\n```\ncode\nCloses #68\n' >"$WS/in"
+pr_body --type gh --locator 'owner/repo#68' <"$WS/in"
+assert_eq "$RC" 0 "an unclosed fence exits 0"
+assert_eq "$OUT" $'Body.\n\n```\ncode\nCloses #68\n```\nCloses #68\n' "an unclosed fence is closed before the appended line"
+
 echo "pr-body: a longer issue number does not count as the issue"
 new_sandbox
 pr_body --type gh --locator '68' <<<'Closes #680'
