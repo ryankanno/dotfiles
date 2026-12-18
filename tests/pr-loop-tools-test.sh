@@ -4315,7 +4315,7 @@ assert_contains "$S" '## A closing-reference instruction' "send.md documents the
 S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/flow.md")"
 assert_contains "$S" 'the PR closes its gh issue' "flow.md's ratification node names the closing reference"
 assert_contains "$S" 'a disposition or the read fails' "flow.md keeps the refine edge narrow"
-assert_contains "$S" 'a first item 1-4 failure or a missing closing reference" --> Q' "flow.md sends a first item failure back to the pane"
+assert_contains "$S" 'a first item 1-4 failure or a first missing closing reference" --> Q' "flow.md sends a first item failure back to the pane"
 assert_contains "$S" 'a second failure on the same item 1-4' "flow.md routes a same-item failure to blocked"
 S="$(skill_section issue-to-pr/SKILL.md '## 6. Ratification')"
 assert_contains "$S" 'Items 1 to 4 fail, or item 7 finds a missing closing reference: send the pane what failed' "§6 defines the first-failure send-back"
