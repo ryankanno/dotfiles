@@ -751,7 +751,7 @@ assert_eq "$OUT" $'Body text.\nCloses #68\n' "appends the closing line after a n
 
 echo "pr-body: every gh locator form names the issue"
 new_sandbox
-for loc in '68' '#68' 'owner/repo#68' 'https://github.com/owner/repo/issues/68' 'https://github.com/owner/repo/issues/68/' 'https://github.com/owner/repo/issues/68#issuecomment-1'; do
+for loc in '68' '#68' 'owner/repo#68' 'https://github.com/owner/repo/issues/68' 'https://github.com/owner/repo/issues/68/' 'https://github.com/owner/repo/issues/68#issuecomment-1' 'https://github.com/owner/repo/issues/68?notification_referrer_id=1'; do
   pr_body --type gh --locator "$loc" <<<x
   assert_eq "$RC" 0 "$loc exits 0"
   assert_eq "$OUT" $'x\nCloses #68\n' "$loc appends Closes #68"

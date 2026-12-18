@@ -6,7 +6,8 @@
 # Interface in:  --type gh|md|html --locator <source locator>, the draft
 #                body on stdin. For gh, the issue number is the digits at
 #                the end of the locator (68, #68, owner/repo#68 or an
-#                issue URL); a trailing slash or #fragment is ignored.
+#                issue URL); a trailing slash, #fragment or ?query is
+#                ignored.
 # Interface out: the body on stdout. A gh body ends with the line
 #                "Closes #<n>", added when absent; md and html bodies are
 #                copied unchanged.
@@ -33,6 +34,7 @@ if [[ "$type" != gh ]]; then
   cat
   exit 0
 fi
+if [[ "$locator" == *\?* ]]; then locator="${locator%%\?*}"; fi
 if [[ "$locator" == */ ]]; then locator="${locator%/}"; fi
 if [[ ! "$locator" =~ (^|[#/])([0-9]+)(#.*)?$ ]]; then usage; fi
 n=$((10#${BASH_REMATCH[2]}))
