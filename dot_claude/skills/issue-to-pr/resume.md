@@ -29,10 +29,12 @@ blocked resume inherits its reason.
 A window whose name ends in `<handle>` means a pane already runs:
 
 ```bash
-tmux list-windows -a -F '#{window_name}' | awk -v h="<handle>" '$NF == h'
+tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -v h="<handle>" '$NF == h { print }'
 ```
 
-If it prints nothing, reopen the pane without a prompt:
+If it prints nothing, reopen the pane without a prompt. Two lines mean
+two sessions hold the handle: pass the full `<session>:<window>` pair, or
+stop, instead of picking one.
 
 ```bash
 workmux open <handle>
@@ -40,8 +42,9 @@ workmux open <handle>
 
 Verify the pane binary with tmux, the check §3 makes for every layout.
 A fresh pane runs its shell for a moment, so repeat until one of the
-printed lines names the harness binary. After a few repeats that show
-only the shell, stop and report blocked instead of sending:
+printed lines names the harness binary.
+After a few repeats that show only the shell, stop and report blocked
+instead of sending:
 
 ```bash
 tmux list-panes -a -F '#{window_name}|#{pane_current_command}' | grep -F -- "<handle>|"

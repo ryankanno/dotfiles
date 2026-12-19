@@ -153,17 +153,18 @@ tmux list-panes -a -F '#{window_name}|#{pane_current_command}' | grep -F -- "<ha
 
 A layout may run a second pane beside the agent, so the check can print
 more than one line: repeat until one of them names the harness binary.
-A handle no window carries prints nothing.
+After a few repeats that show only the shell, stop and report blocked
+instead of sending. A handle no window carries prints nothing.
 
 Exactly one window must answer to the handle:
 
 ```bash
-tmux list-windows -a -F '#{window_name}' | awk -v h="<handle>" '$NF == h'
+tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -v h="<handle>" '$NF == h { print }'
 ```
 
-One line means one window. Two lines mean two sessions hold the handle:
-pass `<session>:<window>`, where `<window>` is the whole name this prints,
-glyph included. For an opencode layout,
+One line means one window, and it prints the `<session>:<window>` pair
+when two sessions hold the handle. Two lines mean you must pass that full
+pair, glyph included, or stop. For an opencode layout,
 wait until its status bar holds the layout's agent and the provider and
 model the layout pins:
 
