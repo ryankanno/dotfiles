@@ -26,14 +26,21 @@ carry its verdict forward into the resume: a capped-unrecovered resume
 inherits the remaining findings instead of rediscovering them, and a
 blocked resume inherits its reason.
 
-If no pane runs on the worktree, reopen it without a prompt:
+A window whose name ends in `<handle>` means a pane already runs:
+
+```bash
+tmux list-windows -a -F '#{window_name}' | grep -F -- "<handle>"
+```
+
+If it prints nothing, reopen the pane without a prompt:
 
 ```bash
 workmux open <handle>
 ```
 
 Verify the pane binary with tmux, the check §3 makes for every layout.
-A fresh pane runs its shell for a moment, so repeat until it prints:
+A fresh pane runs its shell for a moment, so repeat until one of the
+printed lines names the harness binary:
 
 ```bash
 tmux list-panes -a -F '#{window_name}|#{pane_current_command}' | grep -F -- "<handle>|"

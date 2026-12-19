@@ -4492,6 +4492,32 @@ assert_eq "$?" 1 "a handle no window carries exits 1"
 assert_contains "$(cat "$WS/err.txt")" 'no tmux window named missing-window' "names the missing window"
 unset STUB_LOG STUB_WINDOWS STUB_TARGET_OK STUB_WINDOW_NAME
 
+new_sandbox
+make_tmux_stub
+pane_env "$(bar 'Sp · DeepSeek 4.1 Flash LunaRoute · high')" '---' \
+         "$(bar 'Sp · DeepSeek 4.1 Flash LunaRoute · high')"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --layout opencode-sp-ds41f >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "the implementer layout settles on the bar it pins"
+new_sandbox
+make_tmux_stub
+pane_env "$(bar 'Sp · DeepSeek 4.1 Flash OpenCode')" '---' \
+         "$(bar 'Sp · DeepSeek 4.1 Flash OpenCode')"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --layout opencode-sp-ds41f --timeout 2 >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 1 "the provider alone is rejected"
+assert_contains "$(cat "$WS/err.txt")" 'provider LunaRoute' "names the missing provider"
+new_sandbox
+make_tmux_stub
+pane_env "$(bar 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode')" '---' \
+         "$(bar 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode')"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --layout opencode-sp-2x >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "the opencode 2.x sp alias reads Sp"
+new_sandbox
+make_tmux_stub
+pane_env "$(bar 'Mp · DeepSeek V4.1 Flash 1214 Free OpenCode')" '---' \
+         "$(bar 'Mp · DeepSeek V4.1 Flash 1214 Free OpenCode')"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --layout opencode-mp-2x >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "the opencode 2.x mp alias reads Mp"
+
 echo "pane-ready: consecutive reads, a full pane, and a layout that fights an explicit provider"
 new_sandbox
 make_tmux_stub
@@ -4559,6 +4585,7 @@ assert_contains "$S" 'absolute path outside the worktree' "pins the prompt file'
 assert_contains "$S" 'Do not send' "states the action on a non-zero exit"
 assert_contains "$S" 'workmux capture <handle>' "verifies the send landed"
 assert_contains "$S" 'Never resend twice' "bounds the resend"
+assert_contains "$S" 'more than one line' "the binary check expects one line per pane"
 S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/flow.md")"
 assert_contains "$S" 'workmux add branch-name -b -l layout<br/>' "the map starts the pane without a prompt"
 assert_contains "$S" 'verify the pane binary' "the map keeps the binary check"
@@ -4568,8 +4595,8 @@ S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/resume.md")"
 assert_contains "$S" 'resume-state.sh' "a resume still reads the round state"
 assert_contains "$S" 'opencode layouts only' "a resume waits only for an opencode pane"
 assert_contains "$S" 'list-panes' "a resume checks the pane binary"
-assert_contains "$S" 'repeat until it prints' "a resume waits for the binary to appear"
-assert_contains "$S" 'If no pane runs on the worktree' "a resume reopens only when no pane runs"
+assert_contains "$S" 'repeat until one of the' "a resume waits for the binary to appear"
+assert_contains "$S" 'If it prints nothing' "a resume reopens only when no window carries the handle"
 assert_contains "$S" 'workmux send <handle> "Read <prompt-file> and follow it."' "a reopened pane gets the prompt by send"
 assert_eq "$(printf '%s' "$S" | awk '/resume-state\.sh/{r=NR} /workmux send/{s=NR} END{print (r && s && r < s) ? "yes" : "no"}')" "yes" "the round state is read before the send"
 

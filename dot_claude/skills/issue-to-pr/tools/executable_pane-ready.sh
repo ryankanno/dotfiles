@@ -81,7 +81,7 @@ tmux display-message -p -t "$target" '#{window_name}' >/dev/null 2>&1 || {
 # The bottom-most status bar in the capture is the live one; a bar above it is
 # text from an earlier render, and a message header has no bar prefix at all.
 status_bar() { # capture
-  local line bar last=""
+  local line last=""
   while IFS= read -r line; do
     line="${line#"${line%%[![:space:]]*}"}"
     [[ "$line" == "┃"* ]] || continue
