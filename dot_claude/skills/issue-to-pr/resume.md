@@ -33,8 +33,9 @@ tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -F: -v h="<handle
 ```
 
 If it prints nothing, reopen the pane without a prompt. Two lines mean
-two sessions hold the handle: pass the full `<session>:<window>` pair, or
-stop, instead of picking one.
+two sessions hold the handle: pass the full `<session>:<window>` pair as
+pane-ready's `--target`, not to a `workmux` command, or stop instead of
+picking one.
 
 ```bash
 workmux open <handle>

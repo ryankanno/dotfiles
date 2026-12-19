@@ -156,15 +156,16 @@ more than one line: repeat until one of them names the harness binary.
 After a few repeats that show only the shell, stop and report blocked
 instead of sending. A handle no window carries prints nothing.
 
-Exactly one window must answer to the handle:
+One window must answer to the handle:
 
 ```bash
 tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -F: -v h="<handle>" '{ n = split($NF, a, " "); if (a[n] == h) print }'
 ```
 
-Each line it prints is a `<session>:<window>` pair. One line means one
-window; two mean two sessions hold the handle, so pass that pair, glyph
-included, or stop. For an opencode layout,
+Each line is a `<session>:<window>` pair. No line means no window holds
+the handle: stop. Two lines mean two sessions hold it: pass the pair,
+glyph included, as pane-ready's `--target`, and stop on a claude layout,
+which has no bar to wait for. For an opencode layout,
 wait until its status bar holds the layout's agent and the provider and
 model the layout pins:
 
@@ -174,7 +175,7 @@ $HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout 
 
 It prints the settled status bar and exits 0. Do not send on any other
 exit: 1 means the pane did not settle, no window answers to the handle,
-or the handle names more than one window (pass `<session>:<window>`); 2
+or the handle names more than one window (pass the pair); 2
 means the call or the layout is wrong. A claude pane shows no agent and
 model bar, so skip this wait.
 
