@@ -29,7 +29,7 @@ blocked resume inherits its reason.
 A window whose name ends in `<handle>` means a pane already runs:
 
 ```bash
-tmux list-windows -a -F '#{window_name}' | grep -F -- "<handle>"
+tmux list-windows -a -F '#{window_name}' | awk -v h="<handle>" '$NF == h'
 ```
 
 If it prints nothing, reopen the pane without a prompt:
@@ -40,7 +40,8 @@ workmux open <handle>
 
 Verify the pane binary with tmux, the check §3 makes for every layout.
 A fresh pane runs its shell for a moment, so repeat until one of the
-printed lines names the harness binary:
+printed lines names the harness binary. After a few repeats that show
+only the shell, stop and report blocked instead of sending:
 
 ```bash
 tmux list-panes -a -F '#{window_name}|#{pane_current_command}' | grep -F -- "<handle>|"
@@ -54,7 +55,7 @@ $HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout 
 ```
 
 Do not send when pane-ready exits non-zero. Then send the prompt and
-verify the delivery once, right after the send:
+verify the delivery right after the send:
 
 ```bash
 workmux send <handle> "Read <prompt-file> and follow it."
