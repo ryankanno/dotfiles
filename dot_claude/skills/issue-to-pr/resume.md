@@ -3,11 +3,11 @@
 issue-to-pr §2 and its pane-death policy link here when an open PR
 already exists on the loop's branch.
 
-If no pane runs on the worktree,
-reopen it with `workmux open <handle>` and the dispatch prompt from
-[`dispatch-prompt-template.md`](dispatch-prompt-template.md), with its
-"Resuming" section filled in: never a re-entry text of your own. Fill
-its refine-round count and its convergence flag from what this prints:
+Read the round state before you open anything. Fill the dispatch prompt
+from [`dispatch-prompt-template.md`](dispatch-prompt-template.md) with
+its "Resuming" section, using what this prints, and write the prompt to
+an absolute path outside the worktree. Never a re-entry text of your
+own.
 
 ```bash
 $HOME/.claude/skills/issue-to-pr/tools/resume-state.sh <owner/repo> <n>
@@ -25,3 +25,45 @@ If the prior run left
 carry its verdict forward into the resume: a capped-unrecovered resume
 inherits the remaining findings instead of rediscovering them, and a
 blocked resume inherits its reason.
+
+A window whose name ends in `<handle>` means a pane already runs:
+
+```bash
+tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -F: -v h="<handle>" '{ n = split($NF, a, " "); if (a[n] == h) print }'
+```
+
+If it prints nothing, reopen the pane without a prompt. Two lines mean
+two windows answer to the handle: stop and report blocked, because the loop
+runs one window per worktree.
+
+```bash
+workmux open <handle>
+```
+
+Verify the pane binary with tmux, the check §3 makes for every layout.
+A fresh pane runs its shell for a moment, so repeat until one of the
+printed lines names the harness binary.
+After a few repeats that show only the shell, stop and report blocked
+instead of sending:
+
+```bash
+tmux list-panes -a -F '#{window_name}|#{pane_current_command}' | grep -F -- "<handle>|"
+```
+
+For an opencode layout only, wait for its status bar:
+
+```bash
+# opencode layouts only; a claude pane shows no agent and model bar
+$HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout <layout>
+```
+
+Do not send when pane-ready exits non-zero. Then send the prompt and
+verify the delivery right after the send:
+
+```bash
+workmux send <handle> "Read <prompt-file> and follow it."
+workmux capture <handle>
+```
+
+When the capture shows no sign of the instruction, resend at most once
+and verify that send the same way. Never resend twice.
