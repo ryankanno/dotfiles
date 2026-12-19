@@ -60,9 +60,11 @@ One interactive moment. Collect and confirm, then go silent:
    task, never the dispatch prompt.
 3. **The layout.** Harness plus prompt stack ride together in one workmux
    layout name: `claude-sp`, `claude-mp`, `opencode-sp`, `opencode-mp`
-   (sp = superpowers, mp = mattpocock). Confirm which. The opencode
-   layouts require the `sp`/`mp` agents to exist on the opencode side;
-   a missing agent fails the dispatch loudly at the pane.
+   (sp = superpowers, mp = mattpocock), plus `opencode-sp-ds41f`, which
+   pins agent `sp` on `lunaroute/deepseek-4.1-flash`. Confirm which. The
+   opencode layouts require the `sp`/`mp` agents to exist on the opencode
+   side; a missing agent fails the dispatch loudly at the pane. A layout
+   that pins no model can only be checked for its agent.
 4. **The gate.** Ask for the project's gate command. If unknown, discover
    by: documented command, task runner combined recipe, language tooling
    by manifest. Still nothing: later rounds report blocked rather than
@@ -128,26 +130,69 @@ gh repo view --json viewerPermission -q .viewerPermission
 Then:
 
 ```bash
-workmux add <branch-name> -b -l <layout> -P <prompt-file>
+workmux add <branch-name> -b -l <layout>
 ```
 
 Never `-a`: it is silently ignored, and `-l` refuses to combine with it.
-The pane command comes from the layout; the prompt is the task.
+Start the pane without `-P`: it makes workmux pass `--prompt` to the agent
+command, and an opencode pane started with `--prompt` comes up on Build
+with the wrong provider (issue #69).
+
+`<handle>` is the window name that `workmux status` prints for this
+worktree. Read it there after `workmux add`. Never derive it from the
+branch name: workmux changes characters, and a branch name gives "can't
+find window". The tmux window carries workmux's nerdfont glyph, so match
+the handle, never a full tmux target built from it.
 
 Verify the pane binary with tmux, never a capture and never the agent's
 word:
 
 ```bash
-tmux list-panes -t <session>:<handle> -F '#{pane_current_command}'
+tmux list-panes -a -F '#{window_name}|#{pane_current_command}' | grep -F -- "<handle>|"
 ```
 
-`<handle>` is the window name that `workmux status` prints for this
-worktree. Read it there after `workmux add`. Never derive it from the
-branch name: workmux changes characters, and a branch name gives "can't
-find window".
+A layout may run a second pane beside the agent, so the check can print
+more than one line: repeat until one of them names the harness binary.
+After a few repeats that show only the shell, stop and report blocked
+instead of sending. A handle no window carries prints nothing.
 
-The pane must name the chosen harness's binary. Monitor with
-`workmux status` and `workmux capture <handle>`.
+One window must answer to the handle:
+
+```bash
+tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -F: -v h="<handle>" '{ n = split($NF, a, " "); if (a[n] == h) print }'
+```
+
+No line means no window holds the handle: stop. Two lines mean two
+windows answer to it: stop and report blocked, because the loop runs one
+window per worktree. For an opencode layout,
+wait until its status bar holds the layout's agent and the provider and
+model the layout pins:
+
+```bash
+$HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout <layout>
+```
+
+It prints the settled status bar and exits 0. Do not send on any other
+exit: 1 means the pane did not settle, no window answers to the handle,
+or two windows answer to the handle; 2
+means the call or the layout is wrong. A claude pane shows no agent and
+model bar, so skip this wait.
+
+Then send the written dispatch prompt. Write the prompt file at an
+absolute path outside the worktree, so a stray commit cannot sweep it in.
+Only the path crosses the terminal:
+
+```bash
+workmux send <handle> "Read <prompt-file> and follow it."
+```
+
+`workmux send` prints nothing on success. Verify the delivery with
+`workmux capture <handle>`, right after the send. A working agent
+scrolls the instruction away, so a later capture proves nothing. When the
+capture shows no sign of the instruction, resend at most once and verify
+that send the same way. Never resend twice.
+
+Monitor with `workmux status` and `workmux capture <handle>`.
 
 ## 4. The PR, verified and bound to this loop
 
@@ -284,8 +329,8 @@ why. The verdict is one of these:
   closing-reference instruction, a second failed
   `closingIssuesReferences` read, a closing reference still missing
   after the pane's retry, a second failure on the same item among items
-  1 to 4 or 7, a PR that conflicts with its
-  base, a convergence round with no
+  1 to 4 or 7, a handle that two windows answer to, a PR that
+  conflicts with its base, a convergence round with no
   critic, the pane's `Stop: blocked: <reason>` on a `pr-round.sh` exit
   (the exit-code table in the dispatch template's "Review rounds"
   section) or on a `round-comment.sh` exit in a resume (its "Resuming"
