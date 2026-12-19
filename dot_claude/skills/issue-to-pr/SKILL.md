@@ -164,7 +164,7 @@ tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -F: -v h="<handle
 
 No line means no window holds the handle: stop. Two lines mean two
 windows answer to it: stop and report blocked, because the loop runs one
-pane per worktree. For an opencode layout,
+window per worktree. For an opencode layout,
 wait until its status bar holds the layout's agent and the provider and
 model the layout pins:
 
