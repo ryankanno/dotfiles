@@ -66,7 +66,7 @@ if [[ "$target" != *:* ]]; then
     exit 1
   fi
   if [[ "$resolved" == *$'\n'* ]]; then
-    printf 'pane-ready: %s names more than one tmux window; pass <session>:<window>\n%s\n' "$target" "$resolved" >&2
+    printf 'pane-ready: %s names more than one tmux window\n%s\n' "$target" "$resolved" >&2
     exit 1
   fi
   target="$resolved"

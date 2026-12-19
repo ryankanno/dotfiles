@@ -163,7 +163,7 @@ tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -F: -v h="<handle
 ```
 
 No line means no window holds the handle: stop. Two lines mean two
-panes answer to it: stop and report blocked, because the loop runs one
+windows answer to it: stop and report blocked, because the loop runs one
 pane per worktree. For an opencode layout,
 wait until its status bar holds the layout's agent and the provider and
 model the layout pins:
@@ -174,7 +174,7 @@ $HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout 
 
 It prints the settled status bar and exits 0. Do not send on any other
 exit: 1 means the pane did not settle, no window answers to the handle,
-or two panes answer to the handle; 2
+or two windows answer to the handle; 2
 means the call or the layout is wrong. A claude pane shows no agent and
 model bar, so skip this wait.
 
@@ -329,8 +329,8 @@ why. The verdict is one of these:
   closing-reference instruction, a second failed
   `closingIssuesReferences` read, a closing reference still missing
   after the pane's retry, a second failure on the same item among items
-  1 to 4 or 7, a PR that conflicts with its
-  base, a convergence round with no
+  1 to 4 or 7, a handle that two windows answer to, a PR that
+  conflicts with its base, a convergence round with no
   critic, the pane's `Stop: blocked: <reason>` on a `pr-round.sh` exit
   (the exit-code table in the dispatch template's "Review rounds"
   section) or on a `round-comment.sh` exit in a resume (its "Resuming"

@@ -33,7 +33,7 @@ tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -F: -v h="<handle
 ```
 
 If it prints nothing, reopen the pane without a prompt. Two lines mean
-two panes answer to the handle: stop and report blocked, because the loop
+two windows answer to the handle: stop and report blocked, because the loop
 runs one pane per worktree.
 
 ```bash
