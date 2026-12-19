@@ -3,18 +3,17 @@
 issue-to-pr §2 and its pane-death policy link here when an open PR
 already exists on the loop's branch.
 
-If no pane runs on the worktree,
-reopen it without a prompt, wait for it to settle, then send the written
-dispatch prompt from
-[`dispatch-prompt-template.md`](dispatch-prompt-template.md), with its
-"Resuming" section filled in: never a re-entry text of your own.
+If no pane runs on the worktree, reopen it without a prompt:
 
 ```bash
 workmux open <handle>
-$HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <session>:<handle> --layout <layout>
-workmux send <handle> "Read <prompt-file> and follow it."
 ```
-Fill its refine-round count and its convergence flag from what this prints:
+
+Fill the dispatch prompt from
+[`dispatch-prompt-template.md`](dispatch-prompt-template.md) with its
+"Resuming" section, then write it to an absolute path outside the
+worktree. Never a re-entry text of your own. Its refine-round count and
+its convergence flag come from what this prints:
 
 ```bash
 $HOME/.claude/skills/issue-to-pr/tools/resume-state.sh <owner/repo> <n>
@@ -32,3 +31,14 @@ If the prior run left
 carry its verdict forward into the resume: a capped-unrecovered resume
 inherits the remaining findings instead of rediscovering them, and a
 blocked resume inherits its reason.
+
+Then wait for the pane and send the prompt:
+
+```bash
+# opencode layouts only; a claude layout has no status line to wait for
+$HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout <layout>
+workmux send <handle> "Read <prompt-file> and follow it."
+```
+
+Do not send when pane-ready exits non-zero. Verify the delivery with
+`workmux capture <handle>`.

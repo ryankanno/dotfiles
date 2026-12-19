@@ -21,7 +21,7 @@ convergence). The orchestrator runs none; it ratifies.
 flowchart TD
     A["Intake: a task ref<br/>gh issue, markdown todo, or HTML file<br/>confirm brief, layout, gate, reviewer, grill"] --> B{"Open PR with head<br/>branch-name already?"}
     B -- "yes: resume" --> R
-    B -- "no" --> C["Dispatch<br/>workmux add branch-name -b -l layout<br/>pane-ready: wait for the status line to settle<br/>workmux send handle: read the prompt file"]
+    B -- "no" --> C["Dispatch<br/>workmux add branch-name -b -l layout<br/>verify the pane binary with tmux list-panes<br/>pane-ready (opencode layouts): wait for the status bar<br/>workmux send handle: read the prompt file"]
     C --> G1{"Grill on?"}
     G1 -- "yes" --> G2["In the pane: plan, grill-me with the human,<br/>restate decisions, get a yes<br/>(the pane waits on the human; not pane death)"]
     G2 --> D

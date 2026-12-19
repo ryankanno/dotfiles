@@ -60,9 +60,11 @@ One interactive moment. Collect and confirm, then go silent:
    task, never the dispatch prompt.
 3. **The layout.** Harness plus prompt stack ride together in one workmux
    layout name: `claude-sp`, `claude-mp`, `opencode-sp`, `opencode-mp`
-   (sp = superpowers, mp = mattpocock). Confirm which. The opencode
-   layouts require the `sp`/`mp` agents to exist on the opencode side;
-   a missing agent fails the dispatch loudly at the pane.
+   (sp = superpowers, mp = mattpocock), plus `opencode-sp-ds41f`, which
+   pins agent `sp` on `lunaroute/deepseek-4.1-flash`. Confirm which. The
+   opencode layouts require the `sp`/`mp` agents to exist on the opencode
+   side; a missing agent fails the dispatch loudly at the pane. A layout
+   that pins no model can only be checked for its agent.
 4. **The gate.** Ask for the project's gate command. If unknown, discover
    by: documented command, task runner combined recipe, language tooling
    by manifest. Still nothing: later rounds report blocked rather than
@@ -139,29 +141,40 @@ with the wrong provider (issue #69).
 `<handle>` is the window name that `workmux status` prints for this
 worktree. Read it there after `workmux add`. Never derive it from the
 branch name: workmux changes characters, and a branch name gives "can't
-find window".
+find window". The tmux window carries workmux's nerdfont glyph, so match
+the handle, never a full tmux target built from it.
 
 Verify the pane binary with tmux, never a capture and never the agent's
 word:
 
 ```bash
-tmux list-panes -t <session>:<handle> -F '#{pane_current_command}'
+tmux list-panes -a -F '#{window_name} #{pane_current_command}' | grep -- "<handle>"
 ```
 
 The pane must name the chosen harness's binary. For an opencode layout,
-wait until its status line holds the layout's agent and the provider the
-layout pins:
+wait until its status bar holds the layout's agent and the provider and
+model the layout pins:
 
 ```bash
-$HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <session>:<handle> --layout <layout>
+$HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout <layout>
 ```
 
-It prints the settled status line and exits 0, or exits 1 on a timeout.
-Then send the written dispatch prompt. Only the path crosses the terminal:
+It prints the settled status bar and exits 0. Do not send on any other
+exit: 1 means the pane did not settle, or no window answers to the
+handle; 2 means the call or the layout is wrong. A claude layout shows no
+status bar, so skip this wait.
+
+Then send the written dispatch prompt. Write the prompt file at an
+absolute path outside the worktree, so a stray commit cannot sweep it in.
+Only the path crosses the terminal:
 
 ```bash
 workmux send <handle> "Read <prompt-file> and follow it."
 ```
+
+`workmux send` prints nothing on success. Verify the delivery with
+`workmux capture <handle>`, and send again only when the capture does not
+show the instruction.
 
 Monitor with `workmux status` and `workmux capture <handle>`.
 
