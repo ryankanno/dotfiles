@@ -159,12 +159,12 @@ instead of sending. A handle no window carries prints nothing.
 Exactly one window must answer to the handle:
 
 ```bash
-tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -v h="<handle>" '$NF == h { print }'
+tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -F: -v h="<handle>" '{ n = split($NF, a, " "); if (a[n] == h) print }'
 ```
 
-One line means one window, and it prints the `<session>:<window>` pair
-when two sessions hold the handle. Two lines mean you must pass that full
-pair, glyph included, or stop. For an opencode layout,
+Each line it prints is a `<session>:<window>` pair. One line means one
+window; two mean two sessions hold the handle, so pass that pair, glyph
+included, or stop. For an opencode layout,
 wait until its status bar holds the layout's agent and the provider and
 model the layout pins:
 

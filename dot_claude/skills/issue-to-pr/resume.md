@@ -29,7 +29,7 @@ blocked resume inherits its reason.
 A window whose name ends in `<handle>` means a pane already runs:
 
 ```bash
-tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -v h="<handle>" '$NF == h { print }'
+tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -F: -v h="<handle>" '{ n = split($NF, a, " "); if (a[n] == h) print }'
 ```
 
 If it prints nothing, reopen the pane without a prompt. Two lines mean
