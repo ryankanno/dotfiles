@@ -3,17 +3,11 @@
 issue-to-pr §2 and its pane-death policy link here when an open PR
 already exists on the loop's branch.
 
-If no pane runs on the worktree, reopen it without a prompt:
-
-```bash
-workmux open <handle>
-```
-
-Fill the dispatch prompt from
-[`dispatch-prompt-template.md`](dispatch-prompt-template.md) with its
-"Resuming" section, then write it to an absolute path outside the
-worktree. Never a re-entry text of your own. Its refine-round count and
-its convergence flag come from what this prints:
+Read the round state before you open anything. Fill the dispatch prompt
+from [`dispatch-prompt-template.md`](dispatch-prompt-template.md) with
+its "Resuming" section, using what this prints, and write the prompt to
+an absolute path outside the worktree. Never a re-entry text of your
+own.
 
 ```bash
 $HOME/.claude/skills/issue-to-pr/tools/resume-state.sh <owner/repo> <n>
@@ -32,13 +26,29 @@ carry its verdict forward into the resume: a capped-unrecovered resume
 inherits the remaining findings instead of rediscovering them, and a
 blocked resume inherits its reason.
 
-Then wait for the pane and send the prompt:
+Then reopen the pane without a prompt:
 
 ```bash
-# opencode layouts only; a claude layout has no status line to wait for
-$HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout <layout>
-workmux send <handle> "Read <prompt-file> and follow it."
+workmux open <handle>
 ```
 
-Do not send when pane-ready exits non-zero. Verify the delivery with
-`workmux capture <handle>`.
+Verify the pane binary with tmux, the check §3 makes for every layout:
+
+```bash
+tmux list-panes -a -F '#{window_name}|#{pane_current_command}' | grep -F -- "<handle>|"
+```
+
+For an opencode layout only, wait for its status bar:
+
+```bash
+# opencode layouts only; a claude pane shows no agent and model bar
+$HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout <layout>
+```
+
+Do not send when pane-ready exits non-zero. Then send the prompt and
+verify the delivery once, right after the send:
+
+```bash
+workmux send <handle> "Read <prompt-file> and follow it."
+workmux capture <handle>
+```

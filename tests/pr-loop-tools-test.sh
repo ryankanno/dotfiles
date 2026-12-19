@@ -4472,11 +4472,11 @@ new_sandbox
 make_tmux_stub
 pane_env "$(bar 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode')" '---' \
          "$(bar 'Sp · DeepSeek V4.1 Flash 1214 Free OpenCode')"
-export STUB_TARGET_OK=1 STUB_WINDOW_NAME=$'\uf413 loop-gh-x' STUB_LOG="$WS/args.txt" STUB_WINDOWS="other: main
-sess1:  loop-gh-x"
+export STUB_TARGET_OK=1 STUB_WINDOW_NAME=$'\uf413 loop-gh-x' STUB_LOG="$WS/args.txt"
+export STUB_WINDOWS=$'other: main\nsess1: \uf413 loop-gh-x' 
 PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target loop-gh-x --agent Sp >"$WS/out.txt" 2>"$WS/err.txt"
 assert_eq "$?" 0 "resolves the handle behind the glyph"
-assert_contains "$(cat "$WS/args.txt")" 'capture-pane -p -t sess1:' "captures the window its session holds"
+assert_eq "$(grep -m1 '^capture-pane' "$WS/args.txt" | sed -E 's/.*-t //')" "sess1: $(printf '\uf413') loop-gh-x" "captures the resolved window, glyph and all"
 new_sandbox
 make_tmux_stub
 export STUB_TARGET_OK=1 STUB_WINDOWS="sess1:  loop-gh-x
@@ -4491,6 +4491,35 @@ PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target missing-window 
 assert_eq "$?" 1 "a handle no window carries exits 1"
 assert_contains "$(cat "$WS/err.txt")" 'no tmux window named missing-window' "names the missing window"
 unset STUB_LOG STUB_WINDOWS STUB_TARGET_OK STUB_WINDOW_NAME
+
+echo "pane-ready: consecutive reads, a full pane, and a layout that fights an explicit provider"
+new_sandbox
+make_tmux_stub
+pane_env "$(bar 'Sp · DeepSeek 4.1 Flash LunaRoute · high')" '---' \
+         "$(bar 'Build · GLM-5.3 LunaRoute')" '---' \
+         "$(bar 'Sp · DeepSeek 4.1 Flash LunaRoute · high')" '---' \
+         "$(bar 'Sp · DeepSeek 4.1 Flash LunaRoute · high')"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --agent Sp --provider LunaRoute >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "a Build read between matches does not settle"
+assert_eq "$(cat "$STUB_IDX")" 4 "four polls for two consecutive matches"
+new_sandbox
+make_tmux_stub
+FULL_PANE='  Assistant said something here
+
+  ┃  Ask anything… "Fix broken tests"
+  ┃
+  ┃  Sp · DeepSeek 4.1 Flash LunaRoute · high
+
+  ~/Projects/x:main   409.8K (78%)  ctrl+p commands'
+pane_env "$FULL_PANE" '---' "$FULL_PANE"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --agent Sp --provider LunaRoute >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 0 "a full pane capture settles on its bar"
+new_sandbox
+make_tmux_stub
+pane_env "$(bar 'Sp · DeepSeek 4.1 Flash LunaRoute · high')" '---' \
+         "$(bar 'Sp · DeepSeek 4.1 Flash LunaRoute · high')"
+PATH="$WS/stub:$PATH" "$TOOLS/executable_pane-ready.sh" --target s:h --layout opencode-sp-ds41f --provider OpenCode >"$WS/out.txt" 2>"$WS/err.txt"
+assert_eq "$?" 2 "a layout with a contradicting provider is a usage error"
 
 echo "skills: dispatch starts the pane without a prompt, waits, then sends the task"
 S="$(skill_section issue-to-pr/SKILL.md '## 1. Intake')"
@@ -4512,7 +4541,88 @@ assert_contains "$S" 'workmux send handle' "the map sends the task after the wai
 S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/resume.md")"
 assert_contains "$S" 'resume-state.sh' "a resume still reads the round state"
 assert_contains "$S" 'opencode layouts only' "a resume waits only for an opencode pane"
+assert_contains "$S" 'list-panes' "a resume checks the pane binary"
 assert_contains "$S" 'workmux send <handle> "Read <prompt-file> and follow it."' "a reopened pane gets the prompt by send"
 assert_eq "$(printf '%s' "$S" | awk '/resume-state\.sh/{r=NR} /workmux send/{s=NR} END{print (r && s && r < s) ? "yes" : "no"}')" "yes" "the round state is read before the send"
+
+echo "skills: the loop writes a gh PR body through pr-body.sh and ratification checks closingIssuesReferences"
+S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## How to work')"
+assert_contains "$S" 'tools/pr-body.sh --type <source-type> --locator <source locator>' "the dispatch writes the body through pr-body.sh"
+assert_contains "$S" 'Then push and file the PR; the create command reads the body file' "the dispatch creates the body before the PR"
+assert_eq "$(awk '/pr-body.sh --type/ { body = NR } /Then push and file the PR/ { push = NR } END { print (body < push) ? "before" : "after" }' "$ROOT/dot_claude/skills/issue-to-pr/dispatch-prompt-template.md")" "before" "the body recipe precedes the create command"
+assert_contains "$S" 'two separate files outside the worktree' "the dispatch keeps the draft and body files outside the worktree"
+assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "the dispatch verifies the closing reference"
+assert_contains "$S" 'gh pr view <n> --json body -q .body' "the retry reads the PR's current body"
+assert_contains "$S" 'read `closingIssuesReferences` once more' "the retry re-reads the closing reference"
+assert_contains "$S" 'gh pr edit <n> --body-file <body file>' "a missing closing reference is added through pr-body.sh"
+S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## Review rounds')"
+assert_contains "$S" 'A closing-reference instruction can also arrive' "the pane knows a closing-reference instruction can arrive"
+S="$(skill_section issue-to-pr/SKILL.md '## 1. Intake')"
+assert_contains "$S" 'Closes #<issue>' "§1 names the issue placeholder"
+assert_contains "$S" 'must live in the same repository as the PR' "§1 limits a gh source to the PR's repository"
+assert_contains "$S" 'gh repo view --json nameWithOwner' "§1 names the repository check"
+assert_contains "$S" 'ignoring case' "§1 compares repository names case-insensitively"
+assert_contains "$S" 'first two path segments of the URL' "§1 keeps the URL's owner/repo"
+assert_contains "$S" 'before `#<n>`' "§1 strips the issue from the owner/repo form"
+assert_contains "$S" 'github.com/<owner>/<repo>/issues/<n>' "§1 names the URL locator form"
+assert_contains "$S" 're-read it once; a second failure stops intake with the read' "§1 retries a failed repository read"
+assert_contains "$S" 'Then extract the issue with `gh issue view <n> --json title,body`' "§1 gates the extraction command behind the repository check"
+assert_contains "$S" 'stop before dispatch' "§1 stops a mismatched locator"
+S="$(skill_section issue-to-pr/SKILL.md '## 6. Ratification')"
+assert_contains "$S" '7. **The PR closes its gh issue.** For a gh-issue source only' "ratification has a gh-only closing-reference item"
+assert_contains "$S" 'gh pr view <n> --json closingIssuesReferences' "ratification checks closingIssuesReferences"
+assert_contains "$S" 'The output must contain a line that equals `<issue>`' "item 7 compares a whole line to the source issue"
+assert_contains "$S" 'A non-zero read is a failed check' "a failed read is not a missing closing reference"
+assert_contains "$S" 're-read it once' "item 7 retries the closing read once"
+assert_contains "$S" 'Closes #<issue>' "the closing line names the issue, not the PR"
+assert_contains "$S" 'item 7 is n/a and counts as holding' "a markdown or HTML source counts item 7 as holding"
+assert_contains "$S" '$HOME/.claude/skills/issue-to-pr/tools/pr-body.sh' "item 7 names the tool's absolute path"
+assert_contains "$S" '--type gh --locator <source locator>' "item 7 names the tool's required flags"
+assert_contains "$S" 'gh pr view <n> --json body -q .body' "the retry reads the PR's current body"
+assert_contains "$S" 'All seven hold and the newest round' "the clean decision counts the closing-reference item"
+assert_contains "$S" 'a missing closing reference' "a failed closing reference is sent to the pane"
+S="$(skill_section issue-to-pr/send.md '## A closing-reference instruction')"
+assert_contains "$S" 'gh pr view <n> --json state -q .state' "send.md checks the PR is open"
+assert_contains "$S" 'A non-zero state read is a failed check' "send.md handles a failed state read"
+assert_contains "$S" 'The body file is a second `mktemp` outside the worktree' "send.md keeps the body file outside the worktree"
+assert_contains "$S" '$HOME/.claude/skills/issue-to-pr/tools/pr-body.sh' "send.md names the tool's absolute path"
+assert_contains "$S" '--type gh --locator <source locator>' "send.md names the tool's required flags"
+assert_contains "$S" "workmux send <handle> 'PR" "send.md single-quotes the message so expansions stay literal"
+assert_contains "$S" "stop again.'" "send.md closes the single-quoted message"
+assert_contains "$S" 're-read it once' "send.md retries the state read once"
+S="$(skill_section issue-to-pr/send.md '## A refine instruction')"
+assert_contains "$S" 'A non-zero state read is a failed check' "the refine instruction handles a failed state read"
+assert_contains "$S" 're-read it once' "the refine instruction retries the state read once"
+S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## How to work')"
+assert_contains "$S" 'A non-zero exit on either read is a failed check' "the dispatch treats either failed read as a failed check"
+needle="stop with \`blocked: <the read's error>\`"
+assert_contains "$S" "$needle" "the dispatch names the failed-read stop state"
+assert_contains "$S" 'A zero exit from the re-read whose output has no line equal to' "the dispatch names the omission branch"
+assert_contains "$S" 'blocked: the closing reference is still missing' "the dispatch omission branch names its stop"
+S="$(skill_section issue-to-pr/dispatch-prompt-template.md '## Review rounds')"
+assert_contains "$S" "read the PR's current body" "the stopped pane knows the retry's input"
+assert_contains "$S" 'prints a line equal to `<issue>`, stop with the state step 4 names' "the dispatch's success branch is a whole line and names its stop"
+assert_contains "$S" 'report the missing closing reference and stop with' "a zero-exit omission is a missing reference, not a failed read"
+needle="blocked: the closing reference is still missing"
+assert_contains "$S" "$needle" "the omission branch names its blocked stop"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/send.md")"
+assert_contains "$S" '## A closing-reference instruction' "send.md documents the closing-reference instruction"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/flow.md")"
+assert_contains "$S" 'the PR closes its gh issue' "flow.md's ratification node names the closing reference"
+assert_contains "$S" 'a disposition or the read fails' "flow.md keeps the refine edge narrow"
+assert_contains "$S" 'a first item 1-4 failure or a first missing closing reference" --> Q' "flow.md sends a first item failure back to the pane"
+assert_contains "$S" 'a second failure on the same item 1-4 or 7' "flow.md routes a same-item failure to blocked"
+S="$(skill_section issue-to-pr/SKILL.md '## 6. Ratification')"
+assert_contains "$S" 'Items 1 to 4 fail, or item 7 finds a missing closing reference: send the pane what failed' "§6 defines the first-failure send-back"
+assert_contains "$S" 'A second failure on the same item ends the loop `blocked`' "§6 defines the same-item blocked ruling"
+S="$(skill_section issue-to-pr/SKILL.md '## 7. The final report')"
+assert_contains "$S" 'a twice-failed state read before a refine or a closing-reference instruction' "the blocked list names a failed state read"
+assert_contains "$S" 'a second failed `closingIssuesReferences` read' "the blocked list names a failed closing read"
+assert_contains "$S" 'a closing reference still missing after the pane'"'"'s retry' "the blocked list names a reference missing after the retry"
+assert_contains "$S" 'a second failure on the same item among items 1 to 4 or 7' "the blocked list names a same-item repeat"
+S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/final-report-template.md")"
+assert_contains "$S" '| 7. The PR closes its gh issue |' "the final report records the closing reference"
+assert_contains "$S" 'n/a (markdown or HTML source)' "the final report says what to write for a non-gh source"
+
 
 report

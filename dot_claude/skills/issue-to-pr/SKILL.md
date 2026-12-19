@@ -148,7 +148,7 @@ Verify the pane binary with tmux, never a capture and never the agent's
 word:
 
 ```bash
-tmux list-panes -a -F '#{window_name} #{pane_current_command}' | grep -- "<handle>"
+tmux list-panes -a -F '#{window_name}|#{pane_current_command}' | grep -F -- "<handle>|"
 ```
 
 The pane must name the chosen harness's binary. For an opencode layout,
@@ -160,9 +160,10 @@ $HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout 
 ```
 
 It prints the settled status bar and exits 0. Do not send on any other
-exit: 1 means the pane did not settle, or no window answers to the
-handle; 2 means the call or the layout is wrong. A claude layout shows no
-status bar, so skip this wait.
+exit: 1 means the pane did not settle, no window answers to the handle,
+or the handle names more than one window (pass `<session>:<window>`); 2
+means the call or the layout is wrong. A claude pane shows no agent and
+model bar, so skip this wait.
 
 Then send the written dispatch prompt. Write the prompt file at an
 absolute path outside the worktree, so a stray commit cannot sweep it in.
@@ -172,9 +173,10 @@ Only the path crosses the terminal:
 workmux send <handle> "Read <prompt-file> and follow it."
 ```
 
-`workmux send` prints nothing on success. Verify the delivery with
-`workmux capture <handle>`, and send again only when the capture does not
-show the instruction.
+`workmux send` prints nothing on success. Verify the delivery once,
+right after the send, with `workmux capture <handle>`. A working agent
+scrolls the instruction away, so a later capture proves nothing: resend
+at most once, and only when the capture shows no sign of it.
 
 Monitor with `workmux status` and `workmux capture <handle>`.
 

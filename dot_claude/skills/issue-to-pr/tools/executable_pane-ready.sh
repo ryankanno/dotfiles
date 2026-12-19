@@ -32,14 +32,15 @@ if [[ -n "$layout" ]]; then
   # Only an opencode layout shows the status bar this waits for, and only a
   # ds41f layout pins a provider and model. An explicit --agent with --layout
   # would be a caller contradiction, so it is a usage error.
-  ((explicit_agent == 0)) || usage
+  # An explicit label that fights the layout would let a ds41f pane start on
+  # the free provider and pass, which is the state issue #69 is about.
+  ((explicit_agent == 0 && explicit_provider == 0 && explicit_model == 0)) || usage
+  # The accepted names: the four shipped layouts, workmux's -2x variants for
+  # opencode 2.x, and the local opencode-sp-ds41f, which pins the model
+  # lunaroute/deepseek-4.1-flash.
   case "$layout" in
     opencode-sp | opencode-sp-2x) agent="Sp" ;;
-    opencode-sp-ds41f)
-      agent="Sp"
-      if ((explicit_provider == 0)); then provider="LunaRoute"; fi
-      if ((explicit_model == 0)); then model="DeepSeek 4.1 Flash"; fi
-      ;;
+    opencode-sp-ds41f) agent="Sp"; provider="LunaRoute"; model="DeepSeek 4.1 Flash" ;;
     opencode-mp | opencode-mp-2x) agent="Mp" ;;
     *) usage ;;
   esac
@@ -47,7 +48,10 @@ fi
 [[ -n "$agent" ]] || usage
 [[ "$reads" =~ ^[1-9][0-9]*$ ]] || usage
 [[ "$timeout" =~ ^[1-9][0-9]*$ ]] || usage
-((reads <= timeout)) || usage
+if ((reads > timeout)); then
+  printf 'pane-ready: --reads %s cannot settle within --timeout %s\n' "$reads" "$timeout" >&2
+  exit 2
+fi
 
 # workmux prefixes the tmux window name with its nerdfont glyph, so a bare
 # handle is resolved by comparing the name after the last space. Two windows
@@ -77,12 +81,14 @@ tmux display-message -p -t "$target" '#{window_name}' >/dev/null 2>&1 || {
 # The bottom-most status bar in the capture is the live one; a bar above it is
 # text from an earlier render, and a message header has no bar prefix at all.
 status_bar() { # capture
-  local line last=""
+  local line bar last=""
   while IFS= read -r line; do
     line="${line#"${line%%[![:space:]]*}"}"
     [[ "$line" == "┃"* ]] || continue
-    last="${line#┃}"
-    last="${last#"${last%%[![:space:]]*}"}"
+    bar="${line#┃}"
+    bar="${bar#"${bar%%[![:space:]]*}"}"
+    [[ -n "$bar" ]] || continue
+    last="$bar"
   done <<<"$1"
   [[ -n "$last" ]] || return 1
   printf '%s\n' "$last"
