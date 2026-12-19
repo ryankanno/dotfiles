@@ -8,7 +8,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'usage: pane-ready.sh --target <handle|session:window> (--agent <label> | --layout <name>) [--provider <label>] [--model <label>] [--reads <n>] [--timeout <seconds>]\n' >&2
+  printf 'usage: pane-ready.sh --target <handle|session:window> (--agent <label> [--provider <label>] [--model <label>] | --layout <name>) [--reads <n>] [--timeout <seconds>]\n' >&2
   exit 2
 }
 
@@ -85,10 +85,8 @@ status_bar() { # capture
   while IFS= read -r line; do
     line="${line#"${line%%[![:space:]]*}"}"
     [[ "$line" == "┃"* ]] || continue
-    bar="${line#┃}"
-    bar="${bar#"${bar%%[![:space:]]*}"}"
-    [[ -n "$bar" ]] || continue
-    last="$bar"
+    last="${line#┃}"
+    last="${last#"${last%%[![:space:]]*}"}"
   done <<<"$1"
   [[ -n "$last" ]] || return 1
   printf '%s\n' "$last"

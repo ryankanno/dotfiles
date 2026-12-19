@@ -151,7 +151,8 @@ word:
 tmux list-panes -a -F '#{window_name}|#{pane_current_command}' | grep -F -- "<handle>|"
 ```
 
-The pane must name the chosen harness's binary. For an opencode layout,
+The check must print exactly one pane. Two lines mean the handle names
+more than one window, so pass `<session>:<window>`. For an opencode layout,
 wait until its status bar holds the layout's agent and the provider and
 model the layout pins:
 
@@ -175,8 +176,9 @@ workmux send <handle> "Read <prompt-file> and follow it."
 
 `workmux send` prints nothing on success. Verify the delivery once,
 right after the send, with `workmux capture <handle>`. A working agent
-scrolls the instruction away, so a later capture proves nothing: resend
-at most once, and only when the capture shows no sign of it.
+scrolls the instruction away, so a later capture proves nothing. When the
+capture shows no sign of the instruction, resend at most once and verify
+that send the same way. Never resend twice.
 
 Monitor with `workmux status` and `workmux capture <handle>`.
 
