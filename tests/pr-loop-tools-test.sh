@@ -4592,7 +4592,7 @@ assert_contains "$S" 'One window must answer to the handle' "the ambiguity check
 assert_contains "$S" "-F: -v h=\"<handle>\"" "the ambiguity check splits the session off"
 assert_contains "$S" "split(\$NF, a" "the ambiguity check compares the name's last field"
 assert_contains "$S" 'After a few repeats that show only the shell' "the dispatch bounds its binary wait"
-assert_contains "$S" "as pane-ready's" "the pair goes to pane-ready"
+assert_contains "$S" 'stop and report blocked, because the loop' "a two-window answer stops the dispatch"
 S="$(cat "$ROOT/dot_claude/skills/issue-to-pr/flow.md")"
 assert_contains "$S" 'workmux add branch-name -b -l layout<br/>' "the map starts the pane without a prompt"
 assert_contains "$S" 'verify the pane binary' "the map keeps the binary check"
@@ -4608,7 +4608,7 @@ assert_contains "$S" "#{session_name}:#{window_name}" "a resume's window test pr
 assert_contains "$S" "split(\$NF, a" "a resume's window test compares the name's last field"
 assert_contains "$S" 'After a few repeats that show only the shell' "a resume bounds its binary wait"
 assert_contains "$S" 'Never resend twice' "a resume bounds the resend"
-assert_contains "$S" 'not to a `workmux` command' "a resume sends the pair only to pane-ready"
+assert_contains "$S" 'two panes answer to the handle: stop and report blocked' "a resume stops on two panes"
 assert_contains "$S" 'workmux send <handle> "Read <prompt-file> and follow it."' "a reopened pane gets the prompt by send"
 assert_eq "$(printf '%s' "$S" | awk '/resume-state\.sh/{r=NR} /workmux send/{s=NR} END{print (r && s && r < s) ? "yes" : "no"}')" "yes" "the round state is read before the send"
 

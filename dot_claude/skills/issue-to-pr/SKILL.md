@@ -162,10 +162,9 @@ One window must answer to the handle:
 tmux list-windows -a -F '#{session_name}:#{window_name}' | awk -F: -v h="<handle>" '{ n = split($NF, a, " "); if (a[n] == h) print }'
 ```
 
-Each line is a `<session>:<window>` pair. No line means no window holds
-the handle: stop. Two lines mean two sessions hold it: pass the pair,
-glyph included, as pane-ready's `--target`, and stop on a claude layout,
-which has no bar to wait for. For an opencode layout,
+No line means no window holds the handle: stop. Two lines mean two
+panes answer to it: stop and report blocked, because the loop runs one
+pane per worktree. For an opencode layout,
 wait until its status bar holds the layout's agent and the provider and
 model the layout pins:
 
@@ -175,7 +174,7 @@ $HOME/.claude/skills/issue-to-pr/tools/pane-ready.sh --target <handle> --layout 
 
 It prints the settled status bar and exits 0. Do not send on any other
 exit: 1 means the pane did not settle, no window answers to the handle,
-or the handle names more than one window (pass the pair); 2
+or two panes answer to the handle; 2
 means the call or the layout is wrong. A claude pane shows no agent and
 model bar, so skip this wait.
 
