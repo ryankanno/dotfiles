@@ -105,7 +105,7 @@ TAR
 #!/usr/bin/env bash
 echo "sudo $*" >>"$PKG_LOG"
 if [[ "$1" == "-u" ]]; then
-  [[ -n "$STUB_PASSWD" && "${STUB_PASSWD%%:*}" == "$2" ]] || { echo "sudo: unknown user $2" >&2; exit 1; }
+  [[ -n "$STUB_USER_ENTRY" && "${STUB_USER_ENTRY%%:*}" == "$2" ]] || { echo "sudo: unknown user $2" >&2; exit 1; }
   shift 2
   # PAM or sudoers can set the command's umask, whatever the caller's is.
   umask 0077
@@ -114,8 +114,8 @@ fi
 [[ "$1" == "rm" ]] && exit 0
 exec "$@"
 SUDO
-  # The host's user list: STUB_PASSWD is the one passwd entry that exists.
-  export STUB_PASSWD="github-runner:x:999:999::$WS/runner-home:/usr/sbin/nologin"
+  # The host's user list: STUB_USER_ENTRY is the one passwd entry that exists.
+  export STUB_USER_ENTRY="github-runner:x:999:999::$WS/runner-home:/usr/sbin/nologin"
   mkdir -p "$WS/runner-home"
   chmod 0750 "$WS/runner-home"
   # GETENT_ONCE names a file: the lookup answers once, then fails like a lost
@@ -126,8 +126,8 @@ if [[ -n "${GETENT_ONCE:-}" ]]; then
   [[ -e "$GETENT_ONCE" ]] && exit 2
   : >"$GETENT_ONCE"
 fi
-[[ "$1" == "passwd" && -n "$STUB_PASSWD" && "${STUB_PASSWD%%:*}" == "$2" ]] || exit 2
-echo "$STUB_PASSWD"
+[[ "$1" == "passwd" && -n "$STUB_USER_ENTRY" && "${STUB_USER_ENTRY%%:*}" == "$2" ]] || exit 2
+echo "$STUB_USER_ENTRY"
 GETENT
   # STUB_UNITS lists <unit>=<WorkingDirectory> entries, in list-unit-files order.
   cat >"$fakebin/systemctl" <<'SYSCTL'
@@ -152,7 +152,7 @@ SYSCTL
 
 drop_sandbox() {
   unset OWNER_TYPE RUNNER_VERSION RUNNER_ARCH UNAME_S UNAME_M
-  unset TARBALL_NAME RELEASE_JSON RUNNER_TARBALL_SEED STUB_UNITS STUB_PASSWD
+  unset TARBALL_NAME RELEASE_JSON RUNNER_TARBALL_SEED STUB_UNITS STUB_USER_ENTRY
   rm -rf "$WS"
 }
 
@@ -558,7 +558,7 @@ test_add_linux_without_runner_user_fails() {
   echo "test_add_linux_without_runner_user_fails"
   new_sandbox
   linux_host
-  export STUB_PASSWD=""
+  export STUB_USER_ENTRY=""
   run_runner add acme widget
   assert_add_refused "sudo useradd --system --user-group --create-home --shell /usr/sbin/nologin github-runner" "no runner user"
   assert_contains "$OUT" "sudo usermod -aG github-runner" "says how to read the runner folders"
@@ -737,7 +737,7 @@ test_remove_linux_without_runner_user() {
   echo "test_remove_linux_without_runner_user"
   new_sandbox
   linux_host
-  export STUB_PASSWD=""
+  export STUB_USER_ENTRY=""
   local folder="actions-runner-acme-widget" unit="actions.runner.acme-widget.actions-runner-acme-widget.service"
   seed_configured_runner "$folder" 42 '"https://github.com/acme/widget"'
   echo "$unit" >"$GITHUB_RUNNERS_DIR/$folder/.service"
