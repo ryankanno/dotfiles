@@ -8,10 +8,11 @@ worktree_dir: .worktrees
 
 # The default panes run whatever `-a` names, so a manual dispatch picks the
 # opencode model: `workmux add <branch> -a "<wrapper> mp <model>"`, where
-# <wrapper> is ~/scripts/workmux-agents/opencode. workmux rejects `-l` with
-# `-a`, so these are the top-level panes, not a layout. With no `-a` they
-# start claude. `workmux open` takes no `-a`, so a reopened window starts
-# claude: the issue-to-pr loop passes its own panes with `--config` instead.
+# <wrapper> is this repo's scripts/workmux-agents/opencode as chezmoi deploys
+# it. workmux rejects `-l` with `-a`, so these are the top-level panes, not a
+# layout. With no `-a` they start claude. `workmux open` takes no `-a`, so a
+# reopened window starts claude: the issue-to-pr loop passes its own panes
+# with `--config` instead.
 panes:
   - command: <agent>
     focus: true
