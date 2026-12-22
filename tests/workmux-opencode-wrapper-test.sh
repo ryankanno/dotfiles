@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the workmux opencode pane wrapper, run the way a layout pane runs
+# Tests for the workmux opencode pane wrapper, run the way an agent pane runs
 # it: from the worktree root, with an agent and a model. opencode is stubbed on
 # PATH, since it is the external TUI the wrapper hands off to.
 set -u

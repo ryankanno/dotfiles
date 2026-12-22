@@ -6,7 +6,8 @@
 # pin (project config MERGES over the global config, so the lunaroute
 # providers and plugins survive; OPENCODE_CONFIG_CONTENT replaces the whole
 # config and must never be used to pin agent or model), then execs opencode.
-# Called from the workmux layout panes; panes start in the worktree root.
+# Called from a workmux agent pane (`-a`, or a `--config` panes list); panes
+# start in the worktree root.
 # usage: workmux-agents/opencode <default_agent> <model>
 set -eu
 mkdir -p .opencode
