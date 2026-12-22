@@ -29,5 +29,6 @@ tags
 .worktrees/
 
 # The workmux opencode pane wrapper pins the agent and the model here. This
-# also hides a project's own .opencode/opencode.json; commit one with add -f.
+# also hides a project's own .opencode/opencode.json, which the wrapper
+# overwrites on every dispatch anyway.
 .opencode/opencode.json
