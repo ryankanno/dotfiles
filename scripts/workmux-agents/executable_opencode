@@ -1,0 +1,21 @@
+#!/bin/sh
+# workmux opencode pane wrapper. The file name IS the contract: workmux
+# resolves an agent pane by the first token's executable stem, so this must
+# be named `opencode` to get the opencode profile (prompt injection as
+# `--prompt`, auto status). It writes the worktree's .opencode/opencode.json
+# pin (project config MERGES over the global config, so the lunaroute
+# providers and plugins survive; OPENCODE_CONFIG_CONTENT replaces the whole
+# config and must never be used to pin agent or model), then execs opencode.
+# Called from the workmux layout panes; panes start in the worktree root.
+# usage: workmux-agents/opencode <default_agent> <model>
+set -eu
+mkdir -p .opencode
+printf '{"$schema": "https://opencode.ai/config.json", "default_agent": "%s", "model": "%s"}\n' "$1" "$2" > .opencode/opencode.json
+shift 2
+# The full TUI, not `opencode mini`: workmux registers only the full TUI as an
+# agent, so `workmux send`, `capture` and `status` cannot reach a mini pane
+# (ryankanno/skills#101). The full TUI ignores default_agent when --prompt
+# starts the session before the agents load (opencode #63192), so dispatch
+# without -P: start the pane, wait for pane-ready.sh, then `workmux send`
+# (ryankanno/skills#69).
+exec opencode --standalone "$@"
