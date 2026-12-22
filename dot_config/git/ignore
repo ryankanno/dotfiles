@@ -27,3 +27,6 @@ tags
 **/.claude/settings.local.json
 
 .worktrees/
+
+# The workmux opencode pane wrapper pins the agent and the model here.
+.opencode/opencode.json
